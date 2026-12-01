@@ -15,6 +15,7 @@ import {
   type ImportWorkbookContent,
   type ImportZipFolderFile,
 } from '@/lib/inroadsMvp/buildImportTemplate'
+import { hazardTriggerFile } from '@/lib/inroadsMvp/hazardTriggerExport'
 import { lessonVersionKey } from '@/lib/inroadsMvp/lessonVersions'
 import {
   canonicalizeLessonCountry,
@@ -73,6 +74,27 @@ export async function exportSampleInroadsMvpTemplateZip(): Promise<Blob> {
 
 const WORKBOOK_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+/** Observe tap zones for this lesson version, as a standalone JSON file. */
+export async function exportLessonHazardTriggers(
+  parentId: string,
+): Promise<{ blob: Blob; filename: string }> {
+  const parent = await loadLessonForExport(parentId, 'draft')
+  const mvp = readInroadsMvpDefinition(parent)
+  if (!mvp) throw new Error('Inroads MVP definition was not found')
+  const see = readSeeDefinition(await loadLessonForExport(mvp.seeActivityId, 'draft'))
+  const title = mvp.lessonTitle.trim() || parent.metadata.title
+  const file = hazardTriggerFile({
+    title,
+    country: canonicalizeLessonCountry(mvp.country),
+    language: canonicalizeLessonLanguage(mvp.language),
+    hazards: see.hazards,
+  })
+  return {
+    blob: new Blob([`${JSON.stringify(file, null, 2)}\n`], { type: 'application/json' }),
+    filename: `${slugForFilename(title)}-triggers.json`,
+  }
+}
 
 export async function exportLessonWorkbook(
   parentId: string,

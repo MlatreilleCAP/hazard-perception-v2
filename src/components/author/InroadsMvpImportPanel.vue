@@ -11,6 +11,7 @@ import {
   type ReplaceSlotId,
 } from '@/lib/inroadsMvp/packageSpec'
 import {
+  exportLessonHazardTriggers,
   exportLessonTemplateZip,
   exportLessonWorkbook,
   exportSampleInroadsMvpTemplateZip,
@@ -62,7 +63,7 @@ const importMenuOpen = ref(false)
 const importMenu = ref<HTMLElement | null>(null)
 const pendingImport = ref<ImportKind | null>(null)
 
-type TemplateDownload = 'xls' | 'folders' | 'package'
+type TemplateDownload = 'xls' | 'folders' | 'package' | 'triggers'
 type ImportKind = 'text' | 'media' | 'package'
 
 const busy = computed(() => importing.value || exporting.value || Boolean(replacingSlot.value))
@@ -145,7 +146,9 @@ async function downloadTemplate(kind: TemplateDownload): Promise<void> {
       ? 'Building package…'
       : kind === 'folders'
         ? 'Building folders…'
-        : 'Building workbook…'
+        : kind === 'triggers'
+          ? 'Building triggers…'
+          : 'Building workbook…'
   try {
     if (props.beforeDownload) {
       const ready = await props.beforeDownload()
@@ -155,7 +158,10 @@ async function downloadTemplate(kind: TemplateDownload): Promise<void> {
       progress.value = message
     }
     if (props.parentId) {
-      if (kind === 'xls') {
+      if (kind === 'triggers') {
+        const packed = await exportLessonHazardTriggers(props.parentId)
+        downloadBlob(packed.blob, packed.filename)
+      } else if (kind === 'xls') {
         const packed = await exportLessonWorkbook(props.parentId, { onProgress })
         downloadBlob(packed.blob, packed.filename)
       } else {
@@ -353,7 +359,7 @@ async function runImport(file: File, kind: ImportKind): Promise<void> {
       files together, including the full Observe page (hazard clip, details, coaching clip,
       explanation image, summary audio, and questions).
       Download template can save the workbook, a zip of empty media folders with that workbook,
-      or a zip of the workbook and every media file.
+      a zip of the workbook and every media file, or a JSON file of the Observe hazard triggers.
     </p>
     <div class="author-actions" style="margin-top: 0">
       <div ref="importMenu" class="author-menu">
@@ -443,6 +449,16 @@ async function runImport(file: File, kind: ImportKind): Promise<void> {
           >
             <span>Download full package</span>
             <span class="author-menu-item-subtext">All files and the XLS file</span>
+          </button>
+          <button
+            v-if="parentId"
+            type="button"
+            class="author-menu-item author-menu-item-stacked"
+            role="menuitem"
+            @click="downloadTemplate('triggers')"
+          >
+            <span>Download triggers</span>
+            <span class="author-menu-item-subtext">Hazard tap zones as JSON</span>
           </button>
         </div>
       </div>
