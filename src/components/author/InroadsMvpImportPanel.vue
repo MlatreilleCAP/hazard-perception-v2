@@ -31,13 +31,18 @@ import {
 } from '@/services/inroadsMvpImport'
 import { useActivityStore } from '@/stores/activityStore'
 
-const props = defineProps<{
-  parentId?: string
-  disabled?: boolean
-  createLesson?: boolean
-  /** Persist on-screen edits before building the zip. Return false to cancel. */
-  beforeDownload?: () => Promise<boolean>
-}>()
+const props = withDefaults(
+  defineProps<{
+    parentId?: string
+    disabled?: boolean
+    createLesson?: boolean
+    /** Persist on-screen edits before building the zip. Return false to cancel. */
+    beforeDownload?: () => Promise<boolean>
+    /** Hide import and replace. Downloads stay available. */
+    importsEnabled?: boolean
+  }>(),
+  { importsEnabled: true },
+)
 
 const emit = defineEmits<{
   imported: [parentId: string]
@@ -67,7 +72,9 @@ type TemplateDownload = 'xls' | 'folders' | 'package' | 'triggers'
 type ImportKind = 'text' | 'media' | 'package'
 
 const busy = computed(() => importing.value || exporting.value || Boolean(replacingSlot.value))
-const showSlotReplace = computed(() => Boolean(props.parentId) && !props.createLesson)
+const showSlotReplace = computed(
+  () => props.importsEnabled && Boolean(props.parentId) && !props.createLesson,
+)
 const slotAccept = computed(() =>
   pendingSlot.value === WORKBOOK_REPLACE_ID
     ? WORKBOOK_FILE_ACCEPT
@@ -354,15 +361,17 @@ async function runImport(file: File, kind: ImportKind): Promise<void> {
 <template>
   <section class="author-stack-sm inroads-import-panel">
     <p class="author-muted">
-      Choose file can import a spreadsheet (.xls or .xlsx), a zip of media in the named
-      folders, or a full package with both. The full package applies the workbook and those
-      files together, including the full Observe page (hazard clip, details, coaching clip,
-      explanation image, summary audio, and questions).
+      <template v-if="importsEnabled">
+        Choose file can import a spreadsheet (.xls or .xlsx), a zip of media in the named
+        folders, or a full package with both. The full package applies the workbook and those
+        files together, including the full Observe page (hazard clip, details, coaching clip,
+        explanation image, summary audio, and questions).
+      </template>
       Download template can save the workbook, a zip of empty media folders with that workbook,
       a zip of the workbook and every media file, or a JSON file of the Observe hazard triggers.
     </p>
     <div class="author-actions" style="margin-top: 0">
-      <div ref="importMenu" class="author-menu">
+      <div v-if="importsEnabled" ref="importMenu" class="author-menu">
         <input
           ref="zipInput"
           type="file"

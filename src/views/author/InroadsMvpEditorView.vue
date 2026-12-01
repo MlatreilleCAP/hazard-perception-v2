@@ -1184,11 +1184,12 @@ async function deleteVersion(id: string): Promise<void> {
       <div class="mvp-compare" :class="{ 'is-lesson': activeSection === 'lesson' }">
         <div class="author-stack mvp-compare-editor">
       <template v-if="activeSection === 'lesson'">
-        <section v-if="editable" class="author-stack-sm">
-          <AuthorSectionHeader title="Bulk import" />
+        <section class="author-stack-sm">
+          <AuthorSectionHeader :title="editable ? 'Bulk import' : 'Download'" />
           <InroadsMvpImportPanel
             :parent-id="activityId"
             :disabled="saving || publishing || deleting"
+            :imports-enabled="editable"
             :before-download="prepareTemplateDownload"
             @imported="onImported"
           />
