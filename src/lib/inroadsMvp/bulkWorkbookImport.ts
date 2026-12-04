@@ -61,6 +61,59 @@ function sameCountry(left: string, right: string): boolean {
   return lessonCountry === existingCountry
 }
 
+function sameLanguage(left: string, right: string): boolean {
+  const lessonLanguage = canonicalizeLessonLanguage(left) || 'English'
+  const existingLanguage = canonicalizeLessonLanguage(right) || 'English'
+  return lessonLanguage === existingLanguage
+}
+
+/** Same lesson identity, including a shared title when the SKUs differ. */
+export function lessonIdentityMatches(
+  lesson: Pick<WorkbookLessonFile, 'lessonName' | 'title' | 'country' | 'cardTitle' | 'sku'>,
+  existing: Pick<ExistingLessonIdentity, 'title' | 'lessonTitle' | 'country' | 'sku'>,
+): boolean {
+  if (!sameCountry(lesson.country, existing.country)) return false
+  const lessonSku = lesson.sku?.trim() ?? ''
+  const existingSku = existing.sku.trim()
+  if (lessonSku && existingSku && lessonSku === existingSku) return true
+  const lessonKeys = identityKeys(lesson.lessonName, lesson.title, lesson.cardTitle)
+  const existingKeys = identityKeys(existing.title, existing.lessonTitle)
+  for (const key of lessonKeys) {
+    if (existingKeys.has(key)) return true
+  }
+  return false
+}
+
+export type WorkbookImportPlan =
+  | { type: 'update'; lessonId: string }
+  | {
+      type: 'prompt'
+      localeMatches: ExistingLessonIdentity[]
+      countryMatches: ExistingLessonIdentity[]
+    }
+
+/**
+ * Replace the one activity with this country, language, and lesson title.
+ * Anything else asks before a new activity is created.
+ */
+export function planWorkbookImport(
+  lesson: Pick<WorkbookLessonFile, 'lessonName' | 'title' | 'country' | 'cardTitle' | 'sku' | 'language'>,
+  existing: readonly ExistingLessonIdentity[],
+): WorkbookImportPlan {
+  const localeMatches = existing.filter(
+    (item) => sameCountry(lesson.country, item.country) && sameLanguage(lesson.language, item.language),
+  )
+  const aligned = localeMatches.filter((item) => lessonIdentityMatches(lesson, item))
+  if (aligned.length === 1) {
+    const lessonId = aligned[0]?.id ?? ''
+    if (lessonId) return { type: 'update', lessonId }
+  }
+  const countryMatches = existing.filter(
+    (item) => sameCountry(lesson.country, item.country) && !sameLanguage(lesson.language, item.language),
+  )
+  return { type: 'prompt', localeMatches, countryMatches }
+}
+
 /** True when this spreadsheet is another copy of a lesson already in the studio. */
 export function workbookMatchesExistingLesson(
   lesson: Pick<WorkbookLessonFile, 'lessonName' | 'title' | 'country' | 'cardTitle' | 'sku'>,

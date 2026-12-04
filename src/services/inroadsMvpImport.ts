@@ -523,6 +523,14 @@ export function buildEnglishReferenceFromWorkbook(payload: ParsedImportPackage):
     lessonTitle: lesson.cardTitle?.trim() || lesson.title.trim(),
     activityTemplate: lesson.template ?? '',
     landingText: lesson.landingText ?? '',
+    tagline: lesson.tagline ?? '',
+    lessonCompetency: lesson.lessonCompetency ?? '',
+    sectionCompetencies: {
+      observe: lesson.observeCompetency ?? '',
+      process: lesson.processCompetency ?? '',
+      anticipate: lesson.anticipateCompetency ?? '',
+    },
+    landingVoiceover: lesson.landingVoiceover ?? '',
     playerCopy: lesson.playerCopy,
     sku: lesson.sku ?? '',
     buttonLabel: lesson.button ?? '',
@@ -1125,6 +1133,29 @@ export async function importInroadsMvpPackage(
     activityTemplate:
       payload.lesson.template != null ? payload.lesson.template : mvp.activityTemplate,
     landingText: payload.lesson.landingText != null ? payload.lesson.landingText : mvp.landingText,
+    tagline: payload.lesson.tagline != null ? payload.lesson.tagline : mvp.tagline,
+    lessonCompetency:
+      payload.lesson.lessonCompetency != null
+        ? payload.lesson.lessonCompetency
+        : mvp.lessonCompetency,
+    sectionCompetencies: {
+      observe:
+        payload.lesson.observeCompetency != null
+          ? payload.lesson.observeCompetency
+          : mvp.sectionCompetencies.observe,
+      process:
+        payload.lesson.processCompetency != null
+          ? payload.lesson.processCompetency
+          : mvp.sectionCompetencies.process,
+      anticipate:
+        payload.lesson.anticipateCompetency != null
+          ? payload.lesson.anticipateCompetency
+          : mvp.sectionCompetencies.anticipate,
+    },
+    landingVoiceover:
+      payload.lesson.landingVoiceover != null
+        ? payload.lesson.landingVoiceover
+        : mvp.landingVoiceover,
     playerCopy:
       Object.keys(payload.lesson.playerCopy).length > 0
         ? { ...mvp.playerCopy, ...payload.lesson.playerCopy }

@@ -1,9 +1,9 @@
 import { readInroadsMvpDefinition } from '@/activities/inroadsMvpDefinition'
 import { services } from '@/app/container'
 import {
-  existingVersionsForWorkbook,
   languageFromWorkbookFileName,
   orderLessonFiles,
+  planWorkbookImport,
   workbookLessonName,
   type ExistingLessonIdentity,
   type WorkbookLessonFile,
@@ -25,12 +25,28 @@ import {
 import { removeInroadsMvpParent } from '@/services/removeInroadsMvp'
 import type { ActivitySummary } from '@/types/activity'
 
+export type WorkbookCreateChoice =
+  | { action: 'create' }
+  | { action: 'add-language'; lessonId: string }
+  | { action: 'replace'; lessonId: string }
+  | { action: 'skip' }
+
+export type WorkbookCreatePrompt = {
+  fileName: string
+  lessonName: string
+  title: string
+  country: string
+  language: string
+  localeMatches: ExistingLessonIdentity[]
+  countryMatches: ExistingLessonIdentity[]
+}
+
 export type BulkWorkbookImportResult = {
   fileName: string
   lessonName: string
   language: string
   lessonId: string
-  action: 'created' | 'added-language' | 'updated'
+  action: 'created' | 'added-language' | 'updated' | 'skipped'
 }
 
 export type BulkWorkbookImportFailure = {
@@ -119,29 +135,83 @@ async function loadExistingLessons(summaries: ActivitySummary[]): Promise<Existi
   return existing
 }
 
+function rememberLesson(existing: ExistingLessonIdentity[], lesson: WorkbookLessonFile, id: string): void {
+  existing.push({
+    id,
+    title: lesson.lessonName,
+    lessonTitle: lesson.cardTitle || lesson.title,
+    country: canonicalizeLessonCountry(lesson.country),
+    language: canonicalizeLessonLanguage(lesson.language) || lesson.language,
+    sku: lesson.sku ?? '',
+  })
+}
+
 async function importOneWorkbook(
   item: PreparedWorkbook,
-  versions: Map<string, string>,
+  existing: ExistingLessonIdentity[],
+  decide: ((prompt: WorkbookCreatePrompt) => Promise<WorkbookCreateChoice>) | undefined,
   onProgress?: (message: string) => void,
 ): Promise<BulkWorkbookImportResult> {
   const { file, lesson } = item
-  const existingId = versions.get(lesson.language)
-  if (existingId) {
+  const plan = planWorkbookImport(lesson, existing)
+  let targetId = ''
+  let action: BulkWorkbookImportResult['action'] = 'updated'
+
+  if (plan.type === 'update') {
+    targetId = plan.lessonId
     onProgress?.(`Updating ${lesson.language} on ${lesson.lessonName}…`)
-    await replaceInroadsMvpWorkbook(existingId, file, onProgress)
+    await replaceInroadsMvpWorkbook(targetId, file, onProgress)
     return {
       fileName: lesson.fileName,
       lessonName: lesson.lessonName,
       language: lesson.language,
-      lessonId: existingId,
+      lessonId: targetId,
       action: 'updated',
     }
   }
 
+  if (!decide) {
+    throw new Error(
+      `${lesson.lessonName} (${lesson.language}) is not in the studio yet. Choose whether to create it.`,
+    )
+  }
+  const choice = await decide({
+    fileName: lesson.fileName,
+    lessonName: lesson.lessonName,
+    title: lesson.title,
+    country: lesson.country,
+    language: lesson.language,
+    localeMatches: plan.localeMatches,
+    countryMatches: plan.countryMatches,
+  })
+  if (choice.action === 'skip') {
+    return {
+      fileName: lesson.fileName,
+      lessonName: lesson.lessonName,
+      language: lesson.language,
+      lessonId: '',
+      action: 'skipped',
+    }
+  }
+
   let createdId = ''
-  const sourceId = versions.get('English') ?? versions.values().next().value ?? ''
   try {
-    if (!sourceId) {
+    if (choice.action === 'replace') {
+      if (!plan.localeMatches.some((match) => match.id === choice.lessonId)) {
+        throw new Error('Choose one of the matching activities to replace.')
+      }
+      targetId = choice.lessonId
+      action = 'updated'
+      onProgress?.(`Updating ${lesson.language} on ${lesson.lessonName}…`)
+    } else if (choice.action === 'add-language') {
+      if (!plan.countryMatches.some((match) => match.id === choice.lessonId)) {
+        throw new Error('Choose an activity in this country to add the language to.')
+      }
+      onProgress?.(`Adding ${lesson.language} to ${lesson.lessonName}…`)
+      createdId = await duplicateInroadsMvpVersion(choice.lessonId, lesson.language)
+      targetId = createdId
+      action = 'added-language'
+    } else {
       onProgress?.(`Creating ${lesson.lessonName}…`)
       createdId = await createBlankInroadsMvp(
         lesson.lessonName,
@@ -149,12 +219,14 @@ async function importOneWorkbook(
         lesson.country,
         lesson.language,
       )
-    } else {
-      onProgress?.(`Adding ${lesson.language} to ${lesson.lessonName}…`)
-      createdId = await duplicateInroadsMvpVersion(sourceId, lesson.language)
+      targetId = createdId
+      action = 'created'
     }
-    await replaceInroadsMvpWorkbook(createdId, file, onProgress)
-    await setLessonQueuePlacement(createdId, 'available', null, undefined, undefined, null, '')
+    await replaceInroadsMvpWorkbook(targetId, file, onProgress)
+    if (createdId) {
+      await setLessonQueuePlacement(createdId, 'available', null, undefined, undefined, null, '')
+      rememberLesson(existing, lesson, createdId)
+    }
   } catch (cause) {
     if (createdId) {
       try {
@@ -166,13 +238,12 @@ async function importOneWorkbook(
     throw cause
   }
 
-  versions.set(lesson.language, createdId)
   return {
     fileName: lesson.fileName,
     lessonName: lesson.lessonName,
     language: lesson.language,
-    lessonId: createdId,
-    action: sourceId ? 'added-language' : 'created',
+    lessonId: targetId,
+    action,
   }
 }
 
@@ -180,6 +251,7 @@ export async function importInroadsMvpWorkbooks(
   files: File[],
   summaries: ActivitySummary[],
   onProgress?: (message: string) => void,
+  decide?: (prompt: WorkbookCreatePrompt) => Promise<WorkbookCreateChoice>,
 ): Promise<BulkWorkbookImportReport> {
   const results: BulkWorkbookImportResult[] = []
   const failures: BulkWorkbookImportFailure[] = []
@@ -208,7 +280,6 @@ export async function importInroadsMvpWorkbooks(
     const group = groups.get(key) ?? []
     const first = group[0]
     if (!first) continue
-    const versions = existingVersionsForWorkbook(first.lesson, existingLessons)
     const rank = new Map(
       orderLessonFiles(group.map((entry) => entry.lesson)).map((lesson, index) => [lesson, index]),
     )
@@ -218,9 +289,9 @@ export async function importInroadsMvpWorkbooks(
     let lessonId = ''
     for (const item of ordered) {
       try {
-        const result = await importOneWorkbook(item, versions, onProgress)
+        const result = await importOneWorkbook(item, existingLessons, decide, onProgress)
         results.push(result)
-        lessonId = result.lessonId
+        if (result.action !== 'skipped') lessonId = result.lessonId
       } catch (cause) {
         failures.push({
           fileName: item.lesson.fileName,

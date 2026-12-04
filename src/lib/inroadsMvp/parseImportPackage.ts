@@ -65,6 +65,18 @@ export type ImportedLessonFields = {
   cardTitle: string | null
   /** Landing page body. Null when the workbook has no landing text row. */
   landingText: string | null
+  /** Null when the workbook has no tagline row. */
+  tagline: string | null
+  /** Null when the workbook has no lesson competency row. */
+  lessonCompetency: string | null
+  /** Null when the workbook has no Observe competency row. */
+  observeCompetency: string | null
+  /** Null when the workbook has no Process competency row. */
+  processCompetency: string | null
+  /** Null when the workbook has no Anticipate competency row. */
+  anticipateCompetency: string | null
+  /** Null when the workbook has no landing voiceover row. */
+  landingVoiceover: string | null
   /** Player strings keyed by global.player.* */
   playerCopy: Record<string, string>
   /** Null when the Lesson sheet has no button row. */
@@ -318,6 +330,12 @@ function emptyLessonFields(): ImportedLessonFields {
     template: null,
     cardTitle: null,
     landingText: null,
+    tagline: null,
+    lessonCompetency: null,
+    observeCompetency: null,
+    processCompetency: null,
+    anticipateCompetency: null,
+    landingVoiceover: null,
     playerCopy: {},
     button: null,
     exampleButton: null,
@@ -365,6 +383,12 @@ function parseLessonSheet(
     template: null,
     cardTitle: null,
     landingText: null,
+    tagline: null,
+    lessonCompetency: null,
+    observeCompetency: null,
+    processCompetency: null,
+    anticipateCompetency: null,
+    landingVoiceover: null,
     playerCopy: {},
     button: null,
     exampleButton: null,

@@ -4,6 +4,7 @@ import {
   existingVersionsForWorkbook,
   languageFromWorkbookFileName,
   orderLessonFiles,
+  planWorkbookImport,
   workbookLessonName,
   workbookMatchesExistingLesson,
   type ExistingLessonIdentity,
@@ -128,5 +129,63 @@ describe('bulk workbook lesson identity', () => {
     }
     const versions = existingVersionsForWorkbook(uploaded, [duplicate, existing])
     expect(versions.get('English')).toBe('sweden-original')
+  })
+
+  it('replaces the activity with the same country, language, and title', () => {
+    const existing: ExistingLessonIdentity = {
+      id: 'us-english',
+      title: 'Lane Changes - United States',
+      lessonTitle: 'Lane Changes',
+      country: 'United States',
+      language: 'English',
+      sku: 'OLD_SKU',
+    }
+    const uploaded = lesson('English', 'Lane Changes_United States_English.xlsx')
+    uploaded.country = 'United States'
+    uploaded.lessonName = 'Lane Changes - United States'
+    uploaded.sku = 'FDI_LANE_CHANGES'
+
+    expect(planWorkbookImport(uploaded, [existing])).toEqual({
+      type: 'update',
+      lessonId: 'us-english',
+    })
+  })
+
+  it('asks before creating a country and language that are not in the studio', () => {
+    const french: ExistingLessonIdentity = {
+      id: 'us-french',
+      title: 'Lane Changes - United States',
+      lessonTitle: 'Changements de voie',
+      country: 'United States',
+      language: 'French',
+      sku: '',
+    }
+    const uploaded = lesson('English', 'Lane Changes_United States_English.xlsx')
+    uploaded.country = 'United States'
+    uploaded.lessonName = 'Lane Changes - United States'
+
+    expect(planWorkbookImport(uploaded, [french])).toEqual({
+      type: 'prompt',
+      localeMatches: [],
+      countryMatches: [french],
+    })
+  })
+
+  it('asks when the same country and language belong to a different lesson', () => {
+    const parking: ExistingLessonIdentity = {
+      id: 'parking',
+      title: 'Parking - United States',
+      lessonTitle: 'Parking',
+      country: 'United States',
+      language: 'English',
+      sku: 'INR_PARK',
+    }
+    const uploaded = lesson('English', 'Lane Changes_United States_English.xlsx')
+    uploaded.country = 'United States'
+    uploaded.lessonName = 'Lane Changes - United States'
+
+    const plan = planWorkbookImport(uploaded, [parking])
+    expect(plan.type).toBe('prompt')
+    if (plan.type === 'prompt') expect(plan.localeMatches.map((item) => item.id)).toEqual(['parking'])
   })
 })

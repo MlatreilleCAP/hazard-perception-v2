@@ -3,10 +3,13 @@ import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import AuthorPillButton from '@/components/author/AuthorPillButton.vue'
 import { isWorkbookName, WORKBOOK_FILE_ACCEPT } from '@/lib/inroadsMvp/packageSpec'
+import { lessonVersionKey } from '@/lib/inroadsMvp/lessonVersions'
 import {
   importInroadsMvpWorkbooks,
   type BulkWorkbookImportFailure,
   type BulkWorkbookImportResult,
+  type WorkbookCreateChoice,
+  type WorkbookCreatePrompt,
 } from '@/services/bulkImportInroadsMvp'
 import { useActivityStore } from '@/stores/activityStore'
 
@@ -18,6 +21,43 @@ const uploading = ref(false)
 const progress = ref<string | null>(null)
 const results = ref<BulkWorkbookImportResult[]>([])
 const failures = ref<BulkWorkbookImportFailure[]>([])
+const pendingCreate = ref<WorkbookCreatePrompt | null>(null)
+let resolveCreate: ((choice: WorkbookCreateChoice) => void) | null = null
+
+function askBeforeCreate(prompt: WorkbookCreatePrompt): Promise<WorkbookCreateChoice> {
+  pendingCreate.value = prompt
+  return new Promise((resolve) => {
+    resolveCreate = resolve
+  })
+}
+
+function chooseCreate(choice: WorkbookCreateChoice): void {
+  pendingCreate.value = null
+  const resolve = resolveCreate
+  resolveCreate = null
+  resolve?.(choice)
+}
+
+function addLanguageOptions(
+  prompt: WorkbookCreatePrompt | null,
+): Array<{ id: string; title: string; languages: string }> {
+  if (!prompt) return []
+  const groups = new Map<string, { id: string; title: string; languages: string[] }>()
+  for (const match of prompt.countryMatches) {
+    const key = lessonVersionKey(match.title) || match.id
+    const group = groups.get(key)
+    if (group) {
+      group.languages.push(match.language)
+      continue
+    }
+    groups.set(key, { id: match.id, title: match.title, languages: [match.language] })
+  }
+  return [...groups.values()].map((group) => ({
+    id: group.id,
+    title: group.title,
+    languages: group.languages.join(', '),
+  }))
+}
 
 function addFiles(incoming: File[]): void {
   if (uploading.value || incoming.length === 0) return
@@ -55,13 +95,15 @@ function removeFile(index: number): void {
 function actionLabel(action: BulkWorkbookImportResult['action']): string {
   if (action === 'created') return 'Created'
   if (action === 'added-language') return 'Added language'
+  if (action === 'skipped') return 'Skipped'
   return 'Updated'
 }
 
 function lessonToOpen(imported: BulkWorkbookImportResult[]): string {
-  const names = new Set(imported.map((item) => item.lessonName))
+  const kept = imported.filter((item) => item.action !== 'skipped' && item.lessonId)
+  const names = new Set(kept.map((item) => item.lessonName))
   if (names.size !== 1) return ''
-  return imported.find((item) => item.language === 'English')?.lessonId ?? imported[0]?.lessonId ?? ''
+  return kept.find((item) => item.language === 'English')?.lessonId ?? kept[0]?.lessonId ?? ''
 }
 
 async function importSelected(): Promise<void> {
@@ -74,9 +116,14 @@ async function importSelected(): Promise<void> {
   progress.value = files.length === 1 ? 'Reading spreadsheet…' : `Reading ${files.length} spreadsheets…`
   try {
     await activities.refreshList()
-    const report = await importInroadsMvpWorkbooks(files, activities.summaries, (message) => {
-      progress.value = message
-    })
+    const report = await importInroadsMvpWorkbooks(
+      files,
+      activities.summaries,
+      (message) => {
+        progress.value = message
+      },
+      askBeforeCreate,
+    )
     results.value = report.results
     failures.value = report.failures
     if (report.failures.length === 0) selected.value = []
@@ -122,11 +169,50 @@ async function importSelected(): Promise<void> {
       </div>
 
       <p class="author-muted">
-        Add the spreadsheets for the lessons you want to create or update. A spreadsheet for a
-        lesson that already exists replaces that lesson's text instead of creating another
-        activity. Files with the same title and country stay one lesson, and each file is a
-        language. End the file name with the language, for example Lane Changes_Poland_English.xlsx.
+        Add the spreadsheets for the lessons you want to create or update. A file replaces the
+        activity that already has the same country and language. When that activity does not
+        exist yet, you choose whether to create it. End the file name with the language, for
+        example Lane Changes_United States_English.xlsx.
       </p>
+
+      <section v-if="pendingCreate" class="author-panel bulk-create-prompt" role="dialog" aria-labelledby="bulk-create-title">
+        <h2 id="bulk-create-title">New activity</h2>
+        <p v-if="pendingCreate.localeMatches.length">
+          {{ pendingCreate.country }} · {{ pendingCreate.language }} matches
+          {{ pendingCreate.localeMatches.length === 1 ? 'another activity' : 'more than one activity' }}.
+          Replace that activity, or create a new one for
+          {{ pendingCreate.title || pendingCreate.lessonName }}.
+        </p>
+        <p v-else>
+          {{ pendingCreate.country }} · {{ pendingCreate.language }} is not in the studio yet.
+          Importing {{ pendingCreate.title || pendingCreate.lessonName }} will create an activity
+          unless you add it to one that is already there.
+        </p>
+        <div class="bulk-create-actions">
+          <AuthorPillButton variant="primary" @click="chooseCreate({ action: 'create' })">
+            Create activity
+          </AuthorPillButton>
+          <AuthorPillButton
+            v-for="option in addLanguageOptions(pendingCreate)"
+            :key="option.id"
+            variant="white"
+            @click="chooseCreate({ action: 'add-language', lessonId: option.id })"
+          >
+            Add {{ pendingCreate.language }} to {{ option.title }} ({{ option.languages }})
+          </AuthorPillButton>
+          <AuthorPillButton
+            v-for="match in pendingCreate.localeMatches"
+            :key="match.id"
+            variant="white"
+            @click="chooseCreate({ action: 'replace', lessonId: match.id })"
+          >
+            Replace {{ match.title }}
+          </AuthorPillButton>
+          <AuthorPillButton variant="white" @click="chooseCreate({ action: 'skip' })">
+            Skip this file
+          </AuthorPillButton>
+        </div>
+      </section>
 
       <div
         class="author-panel bulk-import"
@@ -237,5 +323,25 @@ async function importSelected(): Promise<void> {
 
 .bulk-file-list button:disabled {
   cursor: default;
+}
+
+.bulk-create-prompt {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.bulk-create-prompt h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.bulk-create-prompt p {
+  margin: 0;
+}
+
+.bulk-create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 </style>

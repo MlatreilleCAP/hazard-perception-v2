@@ -42,6 +42,12 @@ export type ImportWorkbookContent = {
   template: string
   cardTitle: string
   landingText: string
+  tagline: string
+  lessonCompetency: string
+  observeCompetency: string
+  processCompetency: string
+  anticipateCompetency: string
+  landingVoiceover: string
   playerCopy: Record<string, string>
   observe: {
     instruction: string
@@ -149,6 +155,12 @@ export function defaultImportWorkbookContent(): ImportWorkbookContent {
     template: 'INR-MVP',
     cardTitle: 'Inroads - Lane Changes',
     landingText: '',
+    tagline: '',
+    lessonCompetency: '',
+    observeCompetency: '',
+    processCompetency: '',
+    anticipateCompetency: '',
+    landingVoiceover: '',
     playerCopy: {},
     observe: {
       instruction:

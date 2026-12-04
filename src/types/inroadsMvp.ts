@@ -71,6 +71,21 @@ export function lessonQueueStatusLabel(status: LessonReviewStatus): string {
   return LESSON_REVIEW_STATUS_LABELS[status]
 }
 
+export type SectionCompetencies = {
+  observe: string
+  process: string
+  anticipate: string
+}
+
+export function readSectionCompetencies(value: unknown): SectionCompetencies {
+  const raw = value && typeof value === 'object' ? (value as Partial<SectionCompetencies>) : {}
+  return {
+    observe: typeof raw.observe === 'string' ? raw.observe.trim() : '',
+    process: typeof raw.process === 'string' ? raw.process.trim() : '',
+    anticipate: typeof raw.anticipate === 'string' ? raw.anticipate.trim() : '',
+  }
+}
+
 export type InroadsMvpDefinition = {
   version: 1
   /** Absent until someone sets a queue status. A live publish stays published until then. */
@@ -110,6 +125,14 @@ export type InroadsMvpDefinition = {
   activityTemplate: string
   /** Landing page body under the lesson title. */
   landingText: string
+  /** Short line under the lesson title, from the workbook Tagline row. */
+  tagline: string
+  /** Lesson-level competency code. Empty when the workbook row is blank. */
+  lessonCompetency: string
+  /** Competency code for Observe, Process, and Anticipate. */
+  sectionCompetencies: SectionCompetencies
+  /** Spoken landing-page line. May include ${driver.name}. */
+  landingVoiceover: string
   /** Player strings from the workbook that do not have their own lesson field. */
   playerCopy: Record<string, string>
   /** Label for every learner Continue / Start button in this lesson. */
@@ -201,6 +224,10 @@ export function createDefaultInroadsMvpDefinition(
     sku: '',
     activityTemplate: '',
     landingText: '',
+    tagline: '',
+    lessonCompetency: '',
+    sectionCompetencies: { observe: '', process: '', anticipate: '' },
+    landingVoiceover: '',
     playerCopy: {},
     buttonLabel: '',
     submitLabel: '',
@@ -260,6 +287,10 @@ export function cloneInroadsMvpDefinition(
     sku: definition.sku.trim(),
     activityTemplate: (definition.activityTemplate ?? '').trim(),
     landingText: (definition.landingText ?? '').trim(),
+    tagline: (definition.tagline ?? '').trim(),
+    lessonCompetency: (definition.lessonCompetency ?? '').trim(),
+    sectionCompetencies: readSectionCompetencies(definition.sectionCompetencies),
+    landingVoiceover: (definition.landingVoiceover ?? '').trim(),
     playerCopy: readPlayerCopy(definition.playerCopy),
     buttonLabel: definition.buttonLabel.trim(),
     submitLabel: definition.submitLabel.trim(),
@@ -350,6 +381,10 @@ export function normalizeInroadsMvpDefinition(
     sku: typeof raw.sku === 'string' ? raw.sku.trim() : '',
     activityTemplate: typeof raw.activityTemplate === 'string' ? raw.activityTemplate.trim() : '',
     landingText: typeof raw.landingText === 'string' ? raw.landingText.trim() : '',
+    tagline: typeof raw.tagline === 'string' ? raw.tagline.trim() : '',
+    lessonCompetency: typeof raw.lessonCompetency === 'string' ? raw.lessonCompetency.trim() : '',
+    sectionCompetencies: readSectionCompetencies(raw.sectionCompetencies),
+    landingVoiceover: typeof raw.landingVoiceover === 'string' ? raw.landingVoiceover.trim() : '',
     playerCopy: readPlayerCopy(raw.playerCopy),
     buttonLabel: typeof raw.buttonLabel === 'string' ? raw.buttonLabel.trim() : '',
     submitLabel: typeof raw.submitLabel === 'string' ? raw.submitLabel.trim() : '',

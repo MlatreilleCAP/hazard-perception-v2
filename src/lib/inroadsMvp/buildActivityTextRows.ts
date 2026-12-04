@@ -259,6 +259,43 @@ export function buildActivityTextRows(
   )
   rows.push(activityRow('lesson.name', 'Title', 'Title', english.title, upload.title))
   rows.push(activityRow('description', 'Title', 'Description', english.description, upload.description))
+  rows.push(activityRow('tagline', 'Title', 'Tagline', english.tagline, upload.tagline))
+  rows.push(
+    activityRow(
+      'competency',
+      'Title',
+      'Lesson competency',
+      english.lessonCompetency,
+      upload.lessonCompetency,
+    ),
+  )
+  rows.push(
+    activityRow(
+      'competency.OBSERVE',
+      'Observe',
+      'Competency',
+      english.observeCompetency,
+      upload.observeCompetency,
+    ),
+  )
+  rows.push(
+    activityRow(
+      'competency.PROCESS',
+      'Process',
+      'Competency',
+      english.processCompetency,
+      upload.processCompetency,
+    ),
+  )
+  rows.push(
+    activityRow(
+      'competency.ANTICIPATE',
+      'Anticipate',
+      'Competency',
+      english.anticipateCompetency,
+      upload.anticipateCompetency,
+    ),
+  )
   rows.push(
     activityRow(
       'lesson.node.LANDING_1.text',
@@ -275,6 +312,15 @@ export function buildActivityTextRows(
       'Title',
       english.cardTitle || english.title,
       upload.cardTitle || upload.title,
+    ),
+  )
+  rows.push(
+    activityRow(
+      'lesson.node.LANDING_1.voiceover',
+      'Landing page',
+      'Voiceover',
+      english.landingVoiceover,
+      upload.landingVoiceover,
     ),
   )
 

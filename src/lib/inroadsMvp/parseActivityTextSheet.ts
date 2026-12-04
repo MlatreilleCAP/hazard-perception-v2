@@ -59,6 +59,12 @@ function emptyLesson(): ImportedLessonFields {
     template: null,
     cardTitle: null,
     landingText: null,
+    tagline: null,
+    lessonCompetency: null,
+    observeCompetency: null,
+    processCompetency: null,
+    anticipateCompetency: null,
+    landingVoiceover: null,
     playerCopy: {},
     button: null,
     exampleButton: null,
@@ -562,6 +568,26 @@ function applyActivityKey(
   }
   if (key === 'lesson.node.LANDING_1.text') {
     if (value) lesson.landingText = value
+    return true
+  }
+  if (key === 'tagline') {
+    lesson.tagline = value
+    return true
+  }
+  if (key === 'competency') {
+    lesson.lessonCompetency = value
+    return true
+  }
+  const sectionCompetency = /^competency\.(observe|process|anticipate)$/i.exec(key)
+  if (sectionCompetency) {
+    const section = sectionCompetency[1]?.toLowerCase()
+    if (section === 'observe') lesson.observeCompetency = value
+    else if (section === 'process') lesson.processCompetency = value
+    else lesson.anticipateCompetency = value
+    return true
+  }
+  if (key === 'lesson.node.LANDING_1.voiceover') {
+    lesson.landingVoiceover = value
     return true
   }
 

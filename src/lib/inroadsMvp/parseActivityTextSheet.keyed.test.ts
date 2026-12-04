@@ -117,6 +117,19 @@ describe('keyed activity text', () => {
           'Always',
         ],
         ['global.player.captions', 'Player', 'captions', 'CC', 'CC', 'Always'],
+        ['tagline', 'Title', 'Tagline', 'English tagline', 'French tagline', 'Always'],
+        ['competency', 'Title', 'Lesson competency', '', '', 'Always'],
+        ['competency.OBSERVE', 'Observe', 'Competency', 'SCN', 'SCN', 'Always'],
+        ['competency.PROCESS', 'Process', 'Competency', 'ORU', 'ORU', 'Always'],
+        ['competency.ANTICIPATE', 'Anticipate', 'Competency', 'SPD', 'SPD', 'Always'],
+        [
+          'lesson.node.LANDING_1.voiceover',
+          'Landing page',
+          'Voiceover',
+          'Welcome ${driver.name}',
+          'Bienvenue ${driver.name}',
+          'Always',
+        ],
       ]),
       'upload',
       warnings,
@@ -139,6 +152,12 @@ describe('keyed activity text', () => {
     expect(parsed?.lesson.q1).toBe('Q1')
     expect(parsed?.lesson.q4).toBe('Q4')
     expect(parsed?.lesson.playerCopy['global.player.captions']).toBe('CC')
+    expect(parsed?.lesson.tagline).toBe('French tagline')
+    expect(parsed?.lesson.lessonCompetency).toBe('')
+    expect(parsed?.lesson.observeCompetency).toBe('SCN')
+    expect(parsed?.lesson.processCompetency).toBe('ORU')
+    expect(parsed?.lesson.anticipateCompetency).toBe('SPD')
+    expect(parsed?.lesson.landingVoiceover).toBe('Bienvenue ${driver.name}')
   })
 
   it('downloads a workbook with the keyed columns', async () => {
@@ -150,6 +169,22 @@ describe('keyed activity text', () => {
     })
     expect(rows[0]).toEqual(['Key', 'Screen', 'Element', 'Text', 'Upload text', 'When'])
     const keys = rows.slice(1).map((row) => row[0])
+    expect(keys.slice(0, 14)).toEqual([
+      'sku',
+      'template',
+      'country',
+      'language',
+      'lesson.name',
+      'description',
+      'tagline',
+      'competency',
+      'competency.OBSERVE',
+      'competency.PROCESS',
+      'competency.ANTICIPATE',
+      'lesson.node.LANDING_1.text',
+      'lesson.node.LANDING_1.title',
+      'lesson.node.LANDING_1.voiceover',
+    ])
     expect(keys).toContain('lesson.node.TEXT_1.title')
     expect(keys).toContain('lesson.node.HAZARD_PERCEPTION_1.attempt.3.failure.text')
     expect(keys).toContain('global.player.submit')
