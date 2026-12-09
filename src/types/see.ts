@@ -151,8 +151,10 @@ export interface SeeHazard extends HazardDetails {
   explanation: string
   explanationImage: MediaRef | null
   missedVideo: MediaRef | null
-  /** Closed captions (.vtt) for the missed-hazard coaching video. */
+  /** Closed captions (.vtt) for the coaching video. Shared by the portrait and landscape cuts. */
   missedVideoCaptions: MediaRef | null
+  /** Widescreen coaching clip. The portrait file is used when this is empty. */
+  missedVideoLandscape: MediaRef | null
   /** Plays at the start of the hazard clip while the summary card is shown. */
   introAudio: MediaRef | null
   maneuver: string
@@ -422,6 +424,7 @@ export function createEmptySeeHazard(
     explanationImage: null,
     missedVideo: null,
     missedVideoCaptions: null,
+    missedVideoLandscape: null,
     introAudio: null,
     maneuver: '',
     roadway: '',
@@ -525,6 +528,7 @@ export function normalizeSeeHazard(hazard: Partial<SeeHazard> | undefined): SeeH
     explanationImage: readMediaRef(hazard?.explanationImage),
     missedVideo: readMediaRef(hazard?.missedVideo),
     missedVideoCaptions: readMediaRef(hazard?.missedVideoCaptions),
+    missedVideoLandscape: readMediaRef(hazard?.missedVideoLandscape),
     introAudio: readMediaRef(hazard?.introAudio),
     maneuver: typeof hazard?.maneuver === 'string' ? hazard.maneuver : '',
     roadway: typeof hazard?.roadway === 'string' ? hazard.roadway : '',

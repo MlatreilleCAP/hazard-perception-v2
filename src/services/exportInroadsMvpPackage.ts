@@ -14,6 +14,7 @@ import {
   slugForFilename,
   type ImportWorkbookContent,
   type ImportZipFolderFile,
+  type ImportZipRootFile,
 } from '@/lib/inroadsMvp/buildImportTemplate'
 import { hazardTriggerFile } from '@/lib/inroadsMvp/hazardTriggerExport'
 import { lessonVersionKey } from '@/lib/inroadsMvp/lessonVersions'
@@ -22,7 +23,9 @@ import {
   canonicalizeLessonLanguage,
   SLOT_FOLDER_LABELS,
   TEMPLATE_FOLDER_SLOT_IDS,
+  landscapeSlotFor,
   slotSupportsCaptions,
+  withLandscapeSuffix,
   type VideoSlotId,
 } from '@/lib/inroadsMvp/packageSpec'
 import {
@@ -78,11 +81,23 @@ const WORKBOOK_MIME =
 /** Observe tap zones for this lesson version, as a standalone JSON file. */
 export async function exportLessonHazardTriggers(
   parentId: string,
+  source: 'draft' | 'published' = 'draft',
 ): Promise<{ blob: Blob; filename: string }> {
-  const parent = await loadLessonForExport(parentId, 'draft')
+  const packed = await lessonHazardTriggerFile(parentId, source)
+  return {
+    blob: new Blob([packed.json], { type: 'application/json' }),
+    filename: packed.filename,
+  }
+}
+
+async function lessonHazardTriggerFile(
+  parentId: string,
+  source: 'draft' | 'published',
+): Promise<{ filename: string; json: string }> {
+  const parent = await loadLessonForExport(parentId, source)
   const mvp = readInroadsMvpDefinition(parent)
   if (!mvp) throw new Error('Inroads MVP definition was not found')
-  const see = readSeeDefinition(await loadLessonForExport(mvp.seeActivityId, 'draft'))
+  const see = readSeeDefinition(await loadLessonForExport(mvp.seeActivityId, source))
   const title = mvp.lessonTitle.trim() || parent.metadata.title
   const file = hazardTriggerFile({
     title,
@@ -91,8 +106,8 @@ export async function exportLessonHazardTriggers(
     hazards: see.hazards,
   })
   return {
-    blob: new Blob([`${JSON.stringify(file, null, 2)}\n`], { type: 'application/json' }),
     filename: `${slugForFilename(title)}-triggers.json`,
+    json: `${JSON.stringify(file, null, 2)}\n`,
   }
 }
 
@@ -129,9 +144,15 @@ export async function exportLessonTemplateZip(
   const folderFiles = includeMedia
     ? await collectLessonMediaFiles(parentId, source, options.onProgress)
     : []
+  const rootFiles: ImportZipRootFile[] = []
+  if (includeMedia) {
+    options.onProgress?.('Packing hazard triggers…')
+    const triggers = await lessonHazardTriggerFile(parentId, source)
+    rootFiles.push({ filename: triggers.filename, data: triggers.json })
+  }
   const suffix = includeMedia ? 'package' : 'template'
   return {
-    blob: await buildImportFolderZip(bytes, folderFiles),
+    blob: await buildImportFolderZip(bytes, folderFiles, rootFiles),
     filename: `${slugForFilename(content.title)}-${suffix}.zip`,
   }
 }
@@ -151,15 +172,21 @@ async function collectLessonMediaFiles(
     await loadLessonForExport(mvp.anticipateActivityId, source),
   )
   const files: ImportZipFolderFile[] = []
-  for (const slot of TEMPLATE_FOLDER_SLOT_IDS) {
-    const folder = SLOT_FOLDER_LABELS[slot]
+  for (const folderSlot of TEMPLATE_FOLDER_SLOT_IDS) {
+    const slots = [folderSlot, landscapeSlotFor(folderSlot)].filter(
+      (slot): slot is VideoSlotId => slot != null,
+    )
+    for (const slot of slots) {
+    const folder = SLOT_FOLDER_LABELS[folderSlot]
+    const landscape = slot !== folderSlot
     const mediaId = mediaIdForSlot(slot, mvp, see, process, anticipate)
     let mediaBasename = ''
     if (mediaId) {
-      onProgress?.(`Packing ${folder}…`)
+      onProgress?.(`Packing ${landscape ? `${folder} (_PC)` : folder}…`)
       try {
         const asset = await services.media.getAsset(mediaId)
-        const filename = safeZipFilename(mediaAssetDisplayName(asset), `${slot}-media`)
+        const packedName = safeZipFilename(mediaAssetDisplayName(asset), `${slot}-media`)
+        const filename = landscape ? withLandscapeSuffix(packedName) : packedName
         mediaBasename = filename.replace(/\.[^.]+$/, '')
         files.push({
           folder,
@@ -178,16 +205,17 @@ async function collectLessonMediaFiles(
     if (!slotSupportsCaptions(slot)) continue
     const captionsId = captionsIdForSlot(slot, see, process, anticipate)
     if (!captionsId) continue
-    onProgress?.(`Packing captions for ${folder}…`)
+    onProgress?.(`Packing captions for ${landscape ? `${folder} (_PC)` : folder}…`)
     try {
       const asset = await services.media.getAsset(captionsId)
       const captionsName = safeZipFilename(
         mediaAssetDisplayName(asset),
         mediaBasename ? `${mediaBasename}.vtt` : `${slot}.vtt`,
       )
-      const filename = captionsName.toLowerCase().endsWith('.vtt')
+      const vttName = captionsName.toLowerCase().endsWith('.vtt')
         ? captionsName
         : `${captionsName}.vtt`
+      const filename = landscape ? withLandscapeSuffix(vttName) : vttName
       files.push({
         folder,
         filename,
@@ -199,6 +227,7 @@ async function collectLessonMediaFiles(
           ? `Failed to include captions for ${folder}: ${cause.message}`
           : `Failed to include captions for ${folder}`,
       )
+    }
     }
   }
   return files
@@ -525,11 +554,22 @@ function mediaIdForSlot(
   if (slot === 'observe-1') return see.media?.media_asset_id ?? null
   if (slot === 'observe-summary-audio') return see.introAudio?.media_asset_id ?? null
   if (slot === 'observe-coaching') return see.hazards[0]?.missedVideo?.media_asset_id ?? null
+  if (slot === 'observe-coaching-landscape') {
+    return see.hazards[0]?.missedVideoLandscape?.media_asset_id ?? null
+  }
   if (slot === 'observe-explanation') return see.hazards[0]?.explanationImage?.media_asset_id ?? null
   if (slot === 'process-1') return process.segments[0]?.media?.media_asset_id ?? null
+  if (slot === 'process-1-landscape') return process.segments[0]?.landscapeMedia?.media_asset_id ?? null
   if (slot === 'process-2') return process.segments[1]?.media?.media_asset_id ?? null
+  if (slot === 'process-2-landscape') return process.segments[1]?.landscapeMedia?.media_asset_id ?? null
   if (slot === 'anticipate-1') return anticipate.segments[0]?.media?.media_asset_id ?? null
+  if (slot === 'anticipate-1-landscape') {
+    return anticipate.segments[0]?.landscapeMedia?.media_asset_id ?? null
+  }
   if (slot === 'anticipate-2') return anticipate.segments[1]?.media?.media_asset_id ?? null
+  if (slot === 'anticipate-2-landscape') {
+    return anticipate.segments[1]?.landscapeMedia?.media_asset_id ?? null
+  }
   return null
 }
 

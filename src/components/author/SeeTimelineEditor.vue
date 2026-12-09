@@ -394,6 +394,10 @@ function onMissedVideoCaptionsChange(captions: MediaRef | null): void {
   commitCoachingHazard({ missedVideoCaptions: captions })
 }
 
+function onMissedVideoLandscapeChange(video: MediaRef | null): void {
+  commitCoachingHazard({ missedVideoLandscape: video })
+}
+
 function onInstructionTextChange(value: string): void {
   commitCoachingHazard({ instructionText: value })
 }
@@ -593,6 +597,14 @@ watch(previewUrl, () => {
           :model-value="coachingHazard.missedVideoCaptions ?? null"
           :readonly="readonly"
           @update:model-value="onMissedVideoCaptionsChange"
+        />
+        <MediaUploadField
+          :id="`${coachingHazard.id}-missed-video-landscape`"
+          :activity-id="activityId"
+          label="Landscape coaching video"
+          :model-value="coachingHazard.missedVideoLandscape ?? null"
+          :readonly="readonly"
+          @update:model-value="onMissedVideoLandscapeChange"
         />
       </section>
     </template>

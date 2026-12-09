@@ -24,8 +24,11 @@ import {
   TEMPLATE_FOLDER_SLOT_IDS,
   WORKBOOK_REPLACE_ID,
   fileMatchesSlot,
+  isLandscapeVideoSlot,
   isVttName,
+  landscapeSlotFor,
   mediaKindForSlot,
+  portraitSlotId,
   slotSupportsCaptions,
   type CopyField,
   type ReplaceSlotId,
@@ -208,6 +211,8 @@ function patchProcess(
     ...(current.segments[0] ?? createEmptyProcessSegment()),
     media: uploaded['process-1']?.media ?? current.segments[0]?.media ?? null,
     captions: null,
+    landscapeMedia:
+      uploaded['process-1-landscape']?.media ?? current.segments[0]?.landscapeMedia ?? null,
     durationMs: uploaded['process-1']?.durationMs ?? current.segments[0]?.durationMs ?? 0,
     questions: bankFor(
       payload.questions,
@@ -246,6 +251,8 @@ function patchProcess(
         ...(current.segments[1] ?? createEmptyProcessSegment()),
         media: uploaded['process-2']?.media ?? current.segments[1]?.media ?? null,
         captions: captionsFor(uploadedCaptions, 'process-2', current.segments[1]?.captions),
+        landscapeMedia:
+          uploaded['process-2-landscape']?.media ?? current.segments[1]?.landscapeMedia ?? null,
         durationMs: uploaded['process-2']?.durationMs ?? current.segments[1]?.durationMs ?? 0,
         questions: bankFor(
           payload.questions,
@@ -258,6 +265,7 @@ function patchProcess(
         ...(current.segments[2] ?? createEmptyProcessSegment()),
         media: uploaded['process-3']?.media ?? current.segments[2]?.media ?? null,
         captions: null,
+        landscapeMedia: current.segments[2]?.landscapeMedia ?? null,
         durationMs: uploaded['process-3']?.durationMs ?? current.segments[2]?.durationMs ?? 0,
         questions: emptyQuestionBank(),
       },
@@ -303,6 +311,8 @@ function patchAnticipate(
         ...(current.segments[0] ?? createEmptyAnticipateSegment()),
         media: uploaded['anticipate-1']?.media ?? current.segments[0]?.media ?? null,
         captions: null,
+        landscapeMedia:
+          uploaded['anticipate-1-landscape']?.media ?? current.segments[0]?.landscapeMedia ?? null,
         durationMs: uploaded['anticipate-1']?.durationMs ?? current.segments[0]?.durationMs ?? 0,
         questions: bankFor(
           payload.questions,
@@ -315,6 +325,8 @@ function patchAnticipate(
         ...(current.segments[1] ?? createEmptyAnticipateSegment()),
         media: uploaded['anticipate-2']?.media ?? current.segments[1]?.media ?? null,
         captions: captionsFor(uploadedCaptions, 'anticipate-2', current.segments[1]?.captions),
+        landscapeMedia:
+          uploaded['anticipate-2-landscape']?.media ?? current.segments[1]?.landscapeMedia ?? null,
         durationMs: uploaded['anticipate-2']?.durationMs ?? current.segments[1]?.durationMs ?? 0,
         questions: bankFor(
           payload.questions,
@@ -327,6 +339,7 @@ function patchAnticipate(
         ...(current.segments[2] ?? createEmptyAnticipateSegment()),
         media: uploaded['anticipate-3']?.media ?? current.segments[2]?.media ?? null,
         captions: null,
+        landscapeMedia: current.segments[2]?.landscapeMedia ?? null,
         durationMs: uploaded['anticipate-3']?.durationMs ?? current.segments[2]?.durationMs ?? 0,
         questions: emptyQuestionBank(),
       },
@@ -377,6 +390,7 @@ function patchSee(
   const hasObserveDetails = Boolean(
     uploaded['observe-coaching'] ||
       uploadedCaptions['observe-coaching'] ||
+      uploaded['observe-coaching-landscape'] ||
       uploaded['observe-explanation'] ||
       observeQuestions.questions.length ||
       copy.hazard_name ||
@@ -408,6 +422,8 @@ function patchSee(
           'observe-coaching',
           first.missedVideoCaptions,
         ),
+        missedVideoLandscape:
+          uploaded['observe-coaching-landscape']?.media ?? first.missedVideoLandscape,
         instructionText: importedCopyField(
           copy,
           'second_instruction',
@@ -634,14 +650,25 @@ function mediaIdForSlot(
   if (slot === 'observe-1') return see.media?.media_asset_id ?? null
   if (slot === 'observe-summary-audio') return see.introAudio?.media_asset_id ?? null
   if (slot === 'observe-coaching') return see.hazards[0]?.missedVideo?.media_asset_id ?? null
+  if (slot === 'observe-coaching-landscape') {
+    return see.hazards[0]?.missedVideoLandscape?.media_asset_id ?? null
+  }
   if (slot === 'observe-explanation') {
     return see.hazards[0]?.explanationImage?.media_asset_id ?? null
   }
   if (slot === 'process-1') return process.segments[0]?.media?.media_asset_id ?? null
+  if (slot === 'process-1-landscape') return process.segments[0]?.landscapeMedia?.media_asset_id ?? null
   if (slot === 'process-2') return process.segments[1]?.media?.media_asset_id ?? null
+  if (slot === 'process-2-landscape') return process.segments[1]?.landscapeMedia?.media_asset_id ?? null
   if (slot === 'process-3') return process.segments[2]?.media?.media_asset_id ?? null
   if (slot === 'anticipate-1') return anticipate.segments[0]?.media?.media_asset_id ?? null
+  if (slot === 'anticipate-1-landscape') {
+    return anticipate.segments[0]?.landscapeMedia?.media_asset_id ?? null
+  }
   if (slot === 'anticipate-2') return anticipate.segments[1]?.media?.media_asset_id ?? null
+  if (slot === 'anticipate-2-landscape') {
+    return anticipate.segments[1]?.landscapeMedia?.media_asset_id ?? null
+  }
   if (slot === 'anticipate-3') return anticipate.segments[2]?.media?.media_asset_id ?? null
   return null
 }
@@ -703,6 +730,32 @@ export async function listInroadsMvpSlotFiles(
       kind: mediaKindForSlot(slot),
       hasFile: Boolean(mediaId),
       filename,
+    })
+    const landscape = landscapeSlotFor(slot)
+    if (!landscape) continue
+    const landscapeId = mediaIdForSlot(
+      landscape,
+      uploaded,
+      mvp.introMedia,
+      see,
+      process,
+      anticipate,
+      mvp.previewImage,
+    )
+    let landscapeName: string | null = null
+    if (landscapeId) {
+      try {
+        landscapeName = mediaAssetDisplayName(await services.media.getAsset(landscapeId))
+      } catch {
+        landscapeName = 'Attached file'
+      }
+    }
+    rows.push({
+      slot: landscape,
+      label: SLOT_FOLDER_LABELS[landscape],
+      kind: mediaKindForSlot(landscape),
+      hasFile: Boolean(landscapeId),
+      filename: landscapeName,
     })
   }
   return [workbookSlotFile(), ...rows]
@@ -930,12 +983,16 @@ function applySeeSlotMedia(
   }
   const first = current.hazards[0] ?? createEmptySeeHazard(1, 0, current.duration || 10)
   const nextFirst =
-    slot === 'observe-coaching'
+    slot === 'observe-coaching' || slot === 'observe-coaching-landscape'
       ? {
           ...first,
-          missedVideo: uploaded.media,
-          missedVideoCaptions:
-            captions !== undefined ? captions : first.missedVideoCaptions,
+          ...(slot === 'observe-coaching-landscape'
+            ? { missedVideoLandscape: uploaded.media }
+            : {
+                missedVideo: uploaded.media,
+                missedVideoCaptions:
+                  captions !== undefined ? captions : first.missedVideoCaptions,
+              }),
         }
       : { ...first, explanationImage: uploaded.media }
   return { ...current, hazards: [nextFirst, ...current.hazards.slice(1)] }
@@ -956,9 +1013,21 @@ function applySeeSlotCaptions(
   return current
 }
 
+function segmentIndexForSlot(slot: VideoSlotId): number {
+  const base = portraitSlotId(slot)
+  if (base.endsWith('-3')) return 2
+  if (base.endsWith('-2')) return 1
+  return 0
+}
+
 function applySegmentSlotMedia<
   T extends {
-    segments: Array<{ media: MediaRef | null; captions?: MediaRef | null; durationMs: number }>
+    segments: Array<{
+      media: MediaRef | null
+      captions?: MediaRef | null
+      landscapeMedia?: MediaRef | null
+      durationMs: number
+    }>
   },
 >(
   current: T,
@@ -967,28 +1036,35 @@ function applySegmentSlotMedia<
   empty: () => T['segments'][number],
   captions?: MediaRef | null,
 ): T {
-  const index = slot.endsWith('-3') ? 2 : slot.endsWith('-2') ? 1 : 0
+  const index = segmentIndexForSlot(slot)
   const segments = [...current.segments]
   while (segments.length <= index) segments.push(empty())
   const existing = segments[index]
-  segments[index] = {
-    ...existing,
-    media: uploaded.media,
-    captions: captions !== undefined ? captions : existing.captions ?? null,
-    durationMs: uploaded.durationMs > 0 ? uploaded.durationMs : existing.durationMs,
-  }
+  segments[index] = isLandscapeVideoSlot(slot)
+    ? {
+        ...existing,
+        landscapeMedia: uploaded.media,
+      }
+    : {
+        ...existing,
+        media: uploaded.media,
+        captions: captions !== undefined ? captions : existing.captions ?? null,
+        durationMs: uploaded.durationMs > 0 ? uploaded.durationMs : existing.durationMs,
+      }
   return { ...current, segments }
 }
 
 function applySegmentSlotCaptions<
-  T extends { segments: Array<{ captions?: MediaRef | null }> },
+  T extends {
+    segments: Array<{ captions?: MediaRef | null }>
+  },
 >(
   current: T,
   slot: VideoSlotId,
   captions: MediaRef,
   empty: () => T['segments'][number],
 ): T {
-  const index = slot.endsWith('-3') ? 2 : slot.endsWith('-2') ? 1 : 0
+  const index = segmentIndexForSlot(slot)
   const segments = [...current.segments]
   while (segments.length <= index) segments.push(empty())
   const existing = segments[index]

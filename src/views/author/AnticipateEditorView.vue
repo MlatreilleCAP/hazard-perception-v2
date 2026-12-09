@@ -211,6 +211,11 @@ function setMedia(index: AnticipateSegmentIndex, media: MediaRef | null): void {
   void flushMediaSave?.()
 }
 
+function setLandscapeMedia(index: AnticipateSegmentIndex, landscapeMedia: MediaRef | null): void {
+  patchSegment(index, { landscapeMedia })
+  void flushMediaSave?.()
+}
+
 let flushMediaSave: (() => void) | null = null
 
 function setCaptions(index: AnticipateSegmentIndex, captions: MediaRef | null): void {
@@ -502,6 +507,13 @@ defineExpose({ save })
           @update:model-value="setMedia(0, $event)"
           @duration="setDuration(0, $event)"
         />
+        <MediaUploadField
+          :id="`${activityId}-video-1-landscape`"
+          :activity-id="activityId"
+          label="Landscape video"
+          :model-value="working.segments[0]?.landscapeMedia ?? null"
+          @update:model-value="setLandscapeMedia(0, $event)"
+        />
       </section>
 
       <ProcessQuestionsForm
@@ -567,6 +579,13 @@ defineExpose({ save })
             kind="captions"
             :model-value="working.segments[1].captions"
             @update:model-value="setCaptions(1, $event)"
+          />
+          <MediaUploadField
+            :id="`${activityId}-video-2-landscape`"
+            :activity-id="activityId"
+            label="Landscape video"
+            :model-value="working.segments[1].landscapeMedia"
+            @update:model-value="setLandscapeMedia(1, $event)"
           />
         </section>
 

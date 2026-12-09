@@ -362,13 +362,22 @@ export type ImportZipFolderFile = {
   data: Blob | ArrayBuffer | Uint8Array
 }
 
+export type ImportZipRootFile = {
+  filename: string
+  data: Blob | ArrayBuffer | Uint8Array | string
+}
+
 export async function buildImportFolderZip(
   workbook?: Uint8Array | ArrayBuffer,
   folderFiles: ImportZipFolderFile[] = [],
+  rootFiles: ImportZipRootFile[] = [],
 ): Promise<Blob> {
   const zip = new JSZip()
   zip.file('README.txt', IMPORT_README)
   zip.file('lesson.xlsx', workbook ?? (await loadBundledLessonWorkbook()))
+  for (const file of rootFiles) {
+    zip.file(file.filename, file.data)
+  }
   const filesByFolder = new Map<string, ImportZipFolderFile[]>()
   for (const file of folderFiles) {
     const list = filesByFolder.get(file.folder) ?? []

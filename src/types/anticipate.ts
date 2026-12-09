@@ -22,8 +22,10 @@ export type AnticipateSegmentIndex = 0 | 1 | 2
 export interface AnticipateSegment {
   id: string
   media: MediaRef | null
-  /** Closed captions (.vtt) for this segment video. */
+  /** Closed captions (.vtt) for this segment. Shared by the portrait and landscape cuts. */
   captions: MediaRef | null
+  /** Widescreen cut of this segment. The portrait file is used when this is empty. */
+  landscapeMedia: MediaRef | null
   durationMs: number
   questions: ProcessQuestionBank
 }
@@ -50,6 +52,7 @@ export function createEmptyAnticipateSegment(): AnticipateSegment {
     id: crypto.randomUUID(),
     media: null,
     captions: null,
+    landscapeMedia: null,
     durationMs: 0,
     questions: emptyQuestionBank(),
   }
@@ -94,6 +97,7 @@ export function normalizeAnticipateSegment(
     id: base.id || crypto.randomUUID(),
     media: base.media ?? null,
     captions: base.captions ?? null,
+    landscapeMedia: base.landscapeMedia ?? null,
     durationMs: base.durationMs ?? 0,
     questions: challenge ? withChallengeSeverityQuestion(questions) : questions,
   }

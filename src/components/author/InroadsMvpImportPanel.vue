@@ -368,7 +368,7 @@ async function runImport(file: File, kind: ImportKind): Promise<void> {
         explanation image, summary audio, and questions).
       </template>
       Download template can save the workbook, a zip of empty media folders with that workbook,
-      a zip of the workbook and every media file, or a JSON file of the Observe hazard triggers.
+      a zip of the workbook, every media file, and the hazard triggers, or the triggers JSON on its own.
     </p>
     <div class="author-actions" style="margin-top: 0">
       <div v-if="importsEnabled" ref="importMenu" class="author-menu">

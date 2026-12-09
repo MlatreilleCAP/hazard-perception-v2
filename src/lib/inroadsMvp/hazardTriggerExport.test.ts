@@ -1,5 +1,8 @@
+import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
+import { buildImportFolderZip } from '@/lib/inroadsMvp/buildImportTemplate'
 import { hazardTriggerFile } from '@/lib/inroadsMvp/hazardTriggerExport'
+import { parseImportZip } from '@/lib/inroadsMvp/parseImportPackage'
 
 describe('hazardTriggerFile', () => {
   it('writes each hazard zone and leaves lesson copy out', () => {
@@ -45,5 +48,20 @@ describe('hazardTriggerFile', () => {
       ],
     })
     expect(JSON.stringify(file)).not.toContain('explanation')
+  })
+
+  it('rides along in a package zip and is skipped on import', async () => {
+    const json = `${JSON.stringify({ title: 'Lane Changes', hazards: [] }, null, 2)}\n`
+    const blob = await buildImportFolderZip(
+      new Uint8Array([1]),
+      [{ folder: 'Process Lesson', filename: 'lesson.mp4', data: new Uint8Array([2]) }],
+      [{ filename: 'lane-changes-triggers.json', data: json }],
+    )
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer())
+    expect(await zip.file('lane-changes-triggers.json')?.async('string')).toBe(json)
+
+    const parsed = await parseImportZip(new File([blob], 'lesson.zip'), { requireWorkbook: false })
+    expect(parsed.unusedFiles).not.toContain('lane-changes-triggers.json')
+    expect(parsed.warnings.join('\n')).not.toContain('triggers')
   })
 })

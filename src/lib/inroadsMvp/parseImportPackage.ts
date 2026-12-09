@@ -14,6 +14,7 @@ import {
   SHEET_NAMES,
   basename,
   canonicalizeLessonLanguage,
+  fileNameIsLandscape,
   isAudioName,
   isImageName,
   isMediaName,
@@ -22,6 +23,7 @@ import {
   isWorkbookName,
   matchMediaSlot,
   matchMediaSlotFromPath,
+  isHazardTriggerExportName,
   shouldIgnoreZipPath,
   slotSupportsCaptions,
   videoMimeForName,
@@ -740,7 +742,7 @@ export async function parseImportZip(
   for (const entry of Object.values(zip.files)) {
     if (entry.dir) continue
     const path = entry.name
-    if (shouldIgnoreZipPath(path)) continue
+    if (shouldIgnoreZipPath(path) || isHazardTriggerExportName(path)) continue
 
     if (isWorkbookName(path)) {
       if (!requireWorkbook) {
@@ -830,11 +832,25 @@ export async function parseImportZip(
       continue
     }
     if (videos[slot]) {
+      const existing = videos[slot]
+      const preferIncoming =
+        slot === 'observe-1' &&
+        existing &&
+        fileNameIsLandscape(existing.zipPath) &&
+        !fileNameIsLandscape(path)
+      if (!preferIncoming) {
+        warnings.push(
+          slot === 'observe-1' && fileNameIsLandscape(path)
+            ? `Observe Hazard Scenario uses one video for both layouts. Ignored ${path}.`
+            : `Ignoring extra file ${path} for ${slot} (already using ${existing?.zipPath}).`,
+        )
+        unusedFiles.push(path)
+        continue
+      }
+      unusedFiles.push(existing.zipPath)
       warnings.push(
-        `Ignoring extra file ${path} for ${slot} (already using ${videos[slot]?.zipPath}).`,
+        `Observe Hazard Scenario uses one video for both layouts. Ignored ${existing.zipPath}.`,
       )
-      unusedFiles.push(path)
-      continue
     }
     const bytes = await entry.async('uint8array')
     videos[slot] = {
