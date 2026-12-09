@@ -24,8 +24,10 @@ import {
   SLOT_FOLDER_LABELS,
   TEMPLATE_FOLDER_SLOT_IDS,
   landscapeSlotFor,
+  mediaKindForSlot,
   slotSupportsCaptions,
   withLandscapeSuffix,
+  withPortraitSuffix,
   type VideoSlotId,
 } from '@/lib/inroadsMvp/packageSpec'
 import {
@@ -182,11 +184,15 @@ async function collectLessonMediaFiles(
     const mediaId = mediaIdForSlot(slot, mvp, see, process, anticipate)
     let mediaBasename = ''
     if (mediaId) {
-      onProgress?.(`Packing ${landscape ? `${folder} (_PC)` : folder}…`)
+      onProgress?.(`Packing ${landscape ? `${folder} (_PC_web)` : folder}…`)
       try {
         const asset = await services.media.getAsset(mediaId)
         const packedName = safeZipFilename(mediaAssetDisplayName(asset), `${slot}-media`)
-        const filename = landscape ? withLandscapeSuffix(packedName) : packedName
+        const filename = landscape
+          ? withLandscapeSuffix(packedName)
+          : mediaKindForSlot(slot) === 'video'
+            ? withPortraitSuffix(packedName)
+            : packedName
         mediaBasename = filename.replace(/\.[^.]+$/, '')
         files.push({
           folder,
@@ -205,7 +211,7 @@ async function collectLessonMediaFiles(
     if (!slotSupportsCaptions(slot)) continue
     const captionsId = captionsIdForSlot(slot, see, process, anticipate)
     if (!captionsId) continue
-    onProgress?.(`Packing captions for ${landscape ? `${folder} (_PC)` : folder}…`)
+    onProgress?.(`Packing captions for ${landscape ? `${folder} (_PC_web)` : folder}…`)
     try {
       const asset = await services.media.getAsset(captionsId)
       const captionsName = safeZipFilename(

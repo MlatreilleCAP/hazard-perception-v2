@@ -353,7 +353,7 @@ async function toggleEditOthers(person: StudioPerson): Promise<void> {
           Sales can open Demo Accounts only.
           Editors can be allowed to edit unpublished activities and stand alone videos created
           by other people. Published activities and stand alone videos stay locked, except for
-          Steven Turney, Matt Latreille, and administrators.
+          Steven Turney, Matt Latreille, Brad Ball, Eric Ball, Justice Gin, and administrators.
         </p>
         <p v-if="createNotice" class="author-list-sub" role="status">{{ createNotice }}</p>
         <p v-if="loading" class="author-muted">Loading people…</p>

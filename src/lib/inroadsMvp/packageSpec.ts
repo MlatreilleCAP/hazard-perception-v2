@@ -263,17 +263,17 @@ export const SLOT_FOLDER_LABELS: Record<VideoSlotId, string> = {
   'observe-1': 'Observe Hazard Scenario',
   'observe-summary-audio': 'Hazard Summary Audio',
   'observe-coaching': 'Observe Coaching Video',
-  'observe-coaching-landscape': 'Observe Coaching Video (_PC)',
+  'observe-coaching-landscape': 'Observe Coaching Video (_PC_web)',
   'observe-explanation': 'Observe Explanation Image',
   'process-1': 'Process Lesson',
-  'process-1-landscape': 'Process Lesson (_PC)',
+  'process-1-landscape': 'Process Lesson (_PC_web)',
   'process-2': 'Process Coaching Video',
-  'process-2-landscape': 'Process Coaching Video (_PC)',
+  'process-2-landscape': 'Process Coaching Video (_PC_web)',
   'process-3': 'Process Video 3',
   'anticipate-1': 'Anticipate Lesson',
-  'anticipate-1-landscape': 'Anticipate Lesson (_PC)',
+  'anticipate-1-landscape': 'Anticipate Lesson (_PC_web)',
   'anticipate-2': 'Anticipate Coaching Video',
-  'anticipate-2-landscape': 'Anticipate Coaching Video (_PC)',
+  'anticipate-2-landscape': 'Anticipate Coaching Video (_PC_web)',
   'anticipate-3': 'Anticipate Video 3',
 }
 
@@ -329,7 +329,7 @@ export function isMediaName(filename: string): boolean {
 /** Video slots that may include a sibling .vtt captions file in the same folder. */
 export function slotSupportsCaptions(slot: VideoSlotId): boolean {
   // Lesson/scenario clips are interactive or silent; captions belong on coaching videos.
-  // Portrait and landscape share that one file, so the _PC cut has no captions of its own.
+  // Portrait and landscape share that one file, so the _PC_web cut has no captions of its own.
   if (isLandscapeVideoSlot(slot)) return false
   return slot === 'observe-coaching' || slot === 'process-2' || slot === 'anticipate-2'
 }
@@ -395,24 +395,43 @@ function matchBaseSlotLabel(n: string): VideoSlotId | null {
   return null
 }
 
-function fileStem(filename: string): string {
-  const name = basename(filename)
-  const dot = name.lastIndexOf('.')
-  return dot > 0 ? name.slice(0, dot) : name
+const PORTRAIT_VIDEO_SUFFIX = '_web.mp4'
+const LANDSCAPE_VIDEO_SUFFIX = '_PC_web.mp4'
+
+/** True when the file name ends with _web.mp4 and is not the _PC_web landscape cut. */
+export function fileNameIsPortraitVideo(filename: string): boolean {
+  const name = basename(filename).toLowerCase()
+  return name.endsWith(PORTRAIT_VIDEO_SUFFIX) && !name.endsWith(LANDSCAPE_VIDEO_SUFFIX.toLowerCase())
 }
 
-/** True when the file name ends with _PC, the landscape cut in the same folder. */
+/** True when the file name ends with _PC_web.mp4, the landscape cut in the same folder. */
 export function fileNameIsLandscape(filename: string): boolean {
-  return /_pc$/i.test(fileStem(filename))
+  return basename(filename).toLowerCase().endsWith(LANDSCAPE_VIDEO_SUFFIX.toLowerCase())
 }
 
-/** Ensure an exported landscape file name ends with _PC before the extension. */
+function withVideoEnding(filename: string, ending: string): string {
+  const name = filename.trim()
+  const lower = name.toLowerCase()
+  if (lower.endsWith(LANDSCAPE_VIDEO_SUFFIX.toLowerCase())) {
+    return `${name.slice(0, -LANDSCAPE_VIDEO_SUFFIX.length)}${ending}`
+  }
+  if (lower.endsWith(PORTRAIT_VIDEO_SUFFIX)) {
+    return `${name.slice(0, -PORTRAIT_VIDEO_SUFFIX.length)}${ending}`
+  }
+  if (lower.endsWith('.mp4')) return `${name.slice(0, -'.mp4'.length)}${ending}`
+  const dot = name.lastIndexOf('.')
+  const stem = dot > 0 ? name.slice(0, dot) : name
+  return `${stem}${ending}`
+}
+
+/** Ensure an exported portrait file name ends with _web.mp4. */
+export function withPortraitSuffix(filename: string): string {
+  return withVideoEnding(filename, PORTRAIT_VIDEO_SUFFIX)
+}
+
+/** Ensure an exported landscape file name ends with _PC_web.mp4. */
 export function withLandscapeSuffix(filename: string): string {
-  const dot = filename.lastIndexOf('.')
-  const stem = dot > 0 ? filename.slice(0, dot) : filename
-  const ext = dot > 0 ? filename.slice(dot) : ''
-  if (/_pc$/i.test(stem)) return `${stem.slice(0, -3)}_PC${ext}`
-  return `${stem}_PC${ext}`
+  return withVideoEnding(filename, LANDSCAPE_VIDEO_SUFFIX)
 }
 
 /** Prefer a named folder in the path; fall back to the file name (e.g. Intro Video.mp4). */
@@ -428,12 +447,15 @@ export function matchMediaSlotFromPath(path: string): VideoSlotId | null {
     }
   }
   if (!slot && file) {
-    const stem = fileNameIsLandscape(file) ? fileStem(file).replace(/_pc$/i, '') : file
-    slot = matchMediaSlot(stem)
+    const label = basename(file)
+      .replace(/_pc_web\.mp4$/i, '')
+      .replace(/_web\.mp4$/i, '')
+    slot = matchMediaSlot(label || file)
   }
   if (!slot) return null
   slot = portraitSlotId(slot)
-  // _PC marks the landscape video. Captions stay on the portrait slot and are shared.
+  // _PC_web.mp4 marks the landscape video. _web.mp4 is the portrait cut.
+  // Captions stay on the portrait slot and are shared.
   if (!fileNameIsLandscape(file) || isVttName(file)) return slot
   return landscapeSlotFor(slot) ?? slot
 }
@@ -443,8 +465,8 @@ export const IMPORT_README = `Inroads MVP import
 
 Upload one zip that contains:
   - lesson.xls or lesson.xlsx (workbook)
-  - one video per named folder (the folder name is how the system places the file)
-  - an optional landscape video in that same folder, named with _PC before the extension
+  - one portrait video per named folder, ending in _web.mp4
+  - an optional landscape video in that same folder, ending in _PC_web.mp4
   - optional .vtt closed-caption file in the same folder as each video
 
 Download template is that zip with lesson.xlsx and the named folders already created.
@@ -452,7 +474,8 @@ Put one video in each folder you want filled. On import, the workbook and those 
 are applied to the builder together (Observe, Process, and Anticipate slots).
 Put a .vtt next to a video (same folder; same basename preferred) to attach captions.
 Portrait and landscape share that captions file.
-A landscape video uses the same folder and ends with _PC, for example Lesson_PC.mp4.
+Portrait videos end in _web.mp4, for example Lesson_web.mp4.
+Only landscape videos end in _PC_web.mp4, for example Lesson_PC_web.mp4.
 A full package also includes a {lesson}-triggers.json file of the Observe hazard tap zones.
 That file is not imported.
 
@@ -461,15 +484,15 @@ Folder names (case-insensitive):
   Preview Image/             (JPG, PNG, WebP, or GIF — demo tile and title screen)
   Observe Hazard Scenario/
   Hazard Summary Audio/       (MP3, M4A, WAV, or OGG — plays after the learner taps Continue)
-  Observe Coaching Video/     (missed-hazard / coaching clip on Observe; optional Coach_PC.mp4)
+  Observe Coaching Video/     (Coach_web.mp4, optional Coach_PC_web.mp4)
   Observe Explanation Image/  (JPG, PNG, WebP, or GIF)
-  Process Lesson/             (optional Lesson_PC.mp4)
-  Process Coaching Video/     (Process Video 2; optional Coaching_PC.mp4)
-  Anticipate Lesson/          (optional Lesson_PC.mp4)
-  Anticipate Coaching Video/  (Anticipate Video 2; optional Coaching_PC.mp4)
+  Process Lesson/             (Lesson_web.mp4, optional Lesson_PC_web.mp4)
+  Process Coaching Video/     (Process Video 2; Coaching_web.mp4, optional Coaching_PC_web.mp4)
+  Anticipate Lesson/          (Lesson_web.mp4, optional Lesson_PC_web.mp4)
+  Anticipate Coaching Video/  (Anticipate Video 2; Coaching_web.mp4, optional Coaching_PC_web.mp4)
 
-Observe Hazard Scenario is a single panoramic file. It is used for both layouts.
-_PC files are optional. A lesson can keep only the portrait video.
+Observe Hazard Scenario is a single panoramic _web.mp4 file. It is used for both layouts.
+Landscape _PC_web.mp4 files are optional. A lesson can keep only the portrait video.
 
 Required folders: none. Videos in the named folders are optional.
 

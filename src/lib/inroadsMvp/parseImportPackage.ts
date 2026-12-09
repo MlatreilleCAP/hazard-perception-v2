@@ -15,6 +15,8 @@ import {
   basename,
   canonicalizeLessonLanguage,
   fileNameIsLandscape,
+  fileNameIsPortraitVideo,
+  isLandscapeVideoSlot,
   isAudioName,
   isImageName,
   isMediaName,
@@ -831,26 +833,28 @@ export async function parseImportZip(
       warnings.push(`${SLOT_FOLDER_LABELS[slot]} needs a video file (${path}).`)
       continue
     }
-    if (videos[slot]) {
-      const existing = videos[slot]
-      const preferIncoming =
-        slot === 'observe-1' &&
-        existing &&
-        fileNameIsLandscape(existing.zipPath) &&
-        !fileNameIsLandscape(path)
-      if (!preferIncoming) {
-        warnings.push(
-          slot === 'observe-1' && fileNameIsLandscape(path)
-            ? `Observe Hazard Scenario uses one video for both layouts. Ignored ${path}.`
-            : `Ignoring extra file ${path} for ${slot} (already using ${existing?.zipPath}).`,
-        )
+    if (isVideoName(path)) {
+      if (fileNameIsLandscape(path) && !isLandscapeVideoSlot(slot)) {
         unusedFiles.push(path)
+        warnings.push(
+          `Observe Hazard Scenario uses one portrait video for both layouts. Ignored ${path}.`,
+        )
         continue
       }
-      unusedFiles.push(existing.zipPath)
+      if (!fileNameIsLandscape(path) && !fileNameIsPortraitVideo(path)) {
+        unusedFiles.push(path)
+        warnings.push(
+          `${path} was skipped. Portrait videos end in _web.mp4 and landscape videos end in _PC_web.mp4.`,
+        )
+        continue
+      }
+    }
+    if (videos[slot]) {
       warnings.push(
-        `Observe Hazard Scenario uses one video for both layouts. Ignored ${existing.zipPath}.`,
+        `Ignoring extra file ${path} for ${slot} (already using ${videos[slot]?.zipPath}).`,
       )
+      unusedFiles.push(path)
+      continue
     }
     const bytes = await entry.async('uint8array')
     videos[slot] = {

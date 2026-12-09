@@ -21,9 +21,17 @@ export function isApprover(name: string, email: string): boolean {
   return matchesPerson(name, email, ['matt', 'latreille']) || matchesPerson(name, email, ['latreille'])
 }
 
-/** Steven Turney and Matt Latreille can edit published activities and stand alone videos. */
+function isPublishedLessonEditor(name: string, email: string): boolean {
+  return (
+    matchesPerson(name, email, ['brad', 'ball']) ||
+    matchesPerson(name, email, ['eric', 'ball']) ||
+    matchesPerson(name, email, ['justice', 'gin'])
+  )
+}
+
+/** Named editors and Matt Latreille can edit published activities and stand alone videos. */
 export function canEditPublishedContent(name: string, email: string): boolean {
-  return isManagingEditor(name, email) || isApprover(name, email)
+  return isManagingEditor(name, email) || isApprover(name, email) || isPublishedLessonEditor(name, email)
 }
 
 type QueueActor = { id: string; name: string; email: string }

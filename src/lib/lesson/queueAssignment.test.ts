@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextQueueHolders } from '@/lib/lesson/queueAssignment'
+import { canEditPublishedContent, nextQueueHolders } from '@/lib/lesson/queueAssignment'
 
 const eric = { id: 'eric', name: 'Eric Ball' }
 const matt = { id: 'matt', name: 'Matt Latreille' }
@@ -109,5 +109,15 @@ describe('nextQueueHolders', () => {
         actor: matt,
       }).assignee,
     ).toEqual({ id: 'brad', name: 'Brad Ball' })
+  })
+})
+
+describe('canEditPublishedContent', () => {
+  it('includes Brad Ball, Eric Ball, and Justice Gin', () => {
+    expect(canEditPublishedContent('Brad Ball', 'brad.ball@example.com')).toBe(true)
+    expect(canEditPublishedContent('Eric Ball', '')).toBe(true)
+    expect(canEditPublishedContent('', 'justice.gin@example.com')).toBe(true)
+    expect(canEditPublishedContent('Steven Turney', '')).toBe(true)
+    expect(canEditPublishedContent('Someone Else', 'author@example.com')).toBe(false)
   })
 })

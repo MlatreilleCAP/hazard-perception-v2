@@ -40,7 +40,7 @@ export function canEditOwnedContent(
 }
 
 /**
- * Administrators, Steven Turney, and Matt Latreille can edit published content.
+ * Administrators and named published editors can edit published content.
  * Owners and assigned editors can edit unpublished activities and stand alone videos.
  */
 export function canEditLessonContent(
@@ -76,7 +76,7 @@ export function contentReadonlyMessage(
 ): string {
   const noun = kind === 'video' ? 'stand alone video' : kind
   if (published) {
-    return `This ${noun} is published and locked. Only Steven Turney, Matt Latreille, or an administrator can edit it.`
+    return `This ${noun} is published and locked. Only Steven Turney, Matt Latreille, Brad Ball, Eric Ball, Justice Gin, or an administrator can edit it.`
   }
   return `View only — you can open this ${noun}, but only the owner, an assigned editor, or an administrator can edit it.`
 }
