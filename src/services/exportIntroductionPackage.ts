@@ -2,6 +2,7 @@ import JSZip from 'jszip'
 import { readIntroductionDefinition } from '@/activities/introductionDefinition'
 import { services } from '@/app/container'
 import { slugForFilename } from '@/lib/inroadsMvp/buildImportTemplate'
+import { withLandscapeSuffix, withPortraitSuffix } from '@/lib/inroadsMvp/packageSpec'
 import { mediaAssetDisplayName } from '@/types/media'
 
 export async function exportIntroductionAssetsZip(
@@ -20,9 +21,16 @@ export async function exportIntroductionAssetsZip(
     )
   }
   const intro = readIntroductionDefinition(activity)
-  const files: Array<{ id: string; fallback: string }> = []
+  const files: Array<{ id: string; fallback: string; video?: 'portrait' | 'landscape' }> = []
   if (intro.introMedia?.media_asset_id) {
-    files.push({ id: intro.introMedia.media_asset_id, fallback: 'video' })
+    files.push({ id: intro.introMedia.media_asset_id, fallback: 'video_web.mp4', video: 'portrait' })
+  }
+  if (intro.introMediaLandscape?.media_asset_id) {
+    files.push({
+      id: intro.introMediaLandscape.media_asset_id,
+      fallback: 'video_PC_web.mp4',
+      video: 'landscape',
+    })
   }
   if (intro.introCaptions?.media_asset_id) {
     files.push({ id: intro.introCaptions.media_asset_id, fallback: 'captions.vtt' })
@@ -36,7 +44,14 @@ export async function exportIntroductionAssetsZip(
   const used = new Set<string>()
   for (const file of files) {
     const asset = await services.media.getAsset(file.id)
-    const filename = uniqueZipFilename(safeZipFilename(mediaAssetDisplayName(asset), file.fallback), used)
+    const packed = safeZipFilename(mediaAssetDisplayName(asset), file.fallback)
+    const named =
+      file.video === 'landscape'
+        ? withLandscapeSuffix(packed)
+        : file.video === 'portrait'
+          ? withPortraitSuffix(packed)
+          : packed
+    const filename = uniqueZipFilename(named, used)
     zip.file(filename, await services.media.getBlob(file.id))
   }
   const title = activity.metadata.title.trim() || 'stand-alone-video'

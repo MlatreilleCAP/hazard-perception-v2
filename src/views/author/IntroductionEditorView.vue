@@ -324,6 +324,11 @@ function setIntroMedia(media: MediaRef | null): void {
   introduction.value = { ...introduction.value, introMedia: media }
 }
 
+function setIntroMediaLandscape(media: MediaRef | null): void {
+  if (!editable.value || !introduction.value) return
+  introduction.value = { ...introduction.value, introMediaLandscape: media }
+}
+
 function setIntroCaptions(media: MediaRef | null): void {
   if (!editable.value || !introduction.value) return
   introduction.value = { ...introduction.value, introCaptions: media }
@@ -739,6 +744,7 @@ async function remove(): Promise<void> {
         <AuthorSectionHeader title="Video" />
         <p class="author-muted">
           Plays on its own, or before Observe, Process, and Anticipate when attached to a lesson.
+          The landscape video uses the same closed captions.
         </p>
         <MediaUploadField
           :id="`${activityId}-intro-video`"
@@ -748,6 +754,15 @@ async function remove(): Promise<void> {
           :model-value="introduction.introMedia"
           :readonly="!editable"
           @update:model-value="setIntroMedia"
+        />
+        <MediaUploadField
+          :id="`${activityId}-intro-video-landscape`"
+          :key="introduction.introMediaLandscape?.media_asset_id ?? 'intro-landscape-empty'"
+          :activity-id="activityId"
+          label="Landscape video"
+          :model-value="introduction.introMediaLandscape"
+          :readonly="!editable"
+          @update:model-value="setIntroMediaLandscape"
         />
         <MediaUploadField
           :id="`${activityId}-intro-captions`"

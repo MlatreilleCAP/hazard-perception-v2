@@ -34,7 +34,9 @@ export type IntroductionDefinition = {
   /** Title in Details. Independent of the activity name used in the header and queue. */
   videoTitle: string
   introMedia: MediaRef | null
-  /** Closed captions (.vtt) for the intro video. */
+  /** Landscape cut of the same video. Shares introCaptions with the portrait cut. */
+  introMediaLandscape: MediaRef | null
+  /** Closed captions (.vtt) for the intro video. Shared by the portrait and landscape cuts. */
   introCaptions: MediaRef | null
   /** Clip played from the Observe instruction Example button. */
   exampleMedia: MediaRef | null
@@ -66,6 +68,7 @@ export function createDefaultIntroductionDefinition(): IntroductionDefinition {
     releaseBucketId: '',
     videoTitle: '',
     introMedia: null,
+    introMediaLandscape: null,
     introCaptions: null,
     exampleMedia: null,
     introShowOnFirstVisitOnly: false,
@@ -90,6 +93,9 @@ export function cloneIntroductionDefinition(
     videoTitle: definition.videoTitle.trim(),
     introMedia: definition.introMedia
       ? { media_asset_id: definition.introMedia.media_asset_id }
+      : null,
+    introMediaLandscape: definition.introMediaLandscape
+      ? { media_asset_id: definition.introMediaLandscape.media_asset_id }
       : null,
     introCaptions: definition.introCaptions
       ? { media_asset_id: definition.introCaptions.media_asset_id }
@@ -120,6 +126,7 @@ export function normalizeIntroductionDefinition(
     releaseBucketId: readReleaseBucketId(raw?.releaseBucketId),
     videoTitle: typeof raw?.videoTitle === 'string' ? raw.videoTitle.trim() : '',
     introMedia: readMediaRef(raw?.introMedia),
+    introMediaLandscape: readMediaRef(raw?.introMediaLandscape),
     introCaptions: readMediaRef(raw?.introCaptions),
     exampleMedia: readMediaRef(raw?.exampleMedia),
     introShowOnFirstVisitOnly: false,
