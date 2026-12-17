@@ -857,3 +857,30 @@ export function canonicalizeLessonCountry(value: string): string {
   if (!trimmed) return ''
   return COUNTRY_ALIASES[trimmed.toLowerCase()] ?? trimmed
 }
+
+/** Lesson markets that are not ISO countries. */
+const REGIONAL_COUNTRY_CODES: Record<string, string> = {
+  Africa: 'AFR',
+  'Africa LHD': 'AFL',
+  Asia: 'ASI',
+  'Asia LHD': 'ASL',
+  Europe: 'EUR',
+  'Europe LHD': 'EUL',
+  'Latin America': 'LAT',
+  'Latin America LHD': 'LAL',
+  'Middle East': 'MES',
+  'Middle East LHD': 'MEL',
+}
+
+/** Region code for a lesson country. United Kingdom uses UK, not GB. */
+export function lessonCountryCode(country: string): string {
+  const canonical = canonicalizeLessonCountry(country)
+  if (!canonical) return ''
+  if (canonical === 'United Kingdom') return 'UK'
+  const regional = REGIONAL_COUNTRY_CODES[canonical]
+  if (regional) return regional
+  const code = Object.entries(COUNTRY_ALIASES).find(
+    ([key, name]) => name === canonical && /^[a-z]{2}$/.test(key),
+  )
+  return code?.[0].toUpperCase() ?? ''
+}

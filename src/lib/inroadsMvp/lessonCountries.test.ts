@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   LESSON_COUNTRY_OPTIONS,
   canonicalizeLessonCountry,
+  lessonCountryCode,
 } from '@/lib/inroadsMvp/lessonCountries'
 
 describe('lesson countries', () => {
@@ -32,6 +33,9 @@ describe('lesson countries', () => {
     expect(canonicalizeLessonCountry('latin america lhd')).toBe('Latin America LHD')
     expect(canonicalizeLessonCountry('Middle East')).toBe('Middle East')
     expect(canonicalizeLessonCountry('fra')).toBe('France')
+    expect(lessonCountryCode('Italy')).toBe('IT')
+    expect(lessonCountryCode('United Kingdom')).toBe('UK')
+    expect(lessonCountryCode('United States')).toBe('US')
     expect(LESSON_COUNTRY_OPTIONS).toContain(canonicalizeLessonCountry('USA'))
   })
 })

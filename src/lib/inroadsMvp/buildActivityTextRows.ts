@@ -1,5 +1,5 @@
 import type { ImportWorkbookContent } from '@/lib/inroadsMvp/buildImportTemplate'
-import { lessonLanguageTag } from '@/lib/inroadsMvp/packageSpec'
+import { lessonLanguageTag, lessonUploadLocaleTag } from '@/lib/inroadsMvp/packageSpec'
 import { ACTIVITY_TEMPLATE_DEFAULT, PLAYER_TEXT_ROWS } from '@/lib/inroadsMvp/playerTextRows'
 import type { ProcessSurveyQuestion } from '@/types/questions'
 
@@ -254,7 +254,7 @@ export function buildActivityTextRows(
       'Title',
       'Language',
       lessonLanguageTag(english.language),
-      upload.languageTag.trim() || lessonLanguageTag(upload.language),
+      lessonUploadLocaleTag(upload.language, upload.country),
     ),
   )
   rows.push(activityRow('lesson.name', 'Title', 'Title', english.title, upload.title))

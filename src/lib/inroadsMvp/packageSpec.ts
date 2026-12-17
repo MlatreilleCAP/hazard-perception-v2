@@ -1,3 +1,4 @@
+import { lessonCountryCode } from '@/lib/inroadsMvp/lessonCountries'
 import { LANGUAGE_ALIASES } from '@/lib/inroadsMvp/lessonLanguages'
 
 export { LESSON_LANGUAGE_OPTIONS } from '@/lib/inroadsMvp/lessonLanguages'
@@ -5,6 +6,7 @@ export {
   LESSON_COUNTRY_KEYWORDS,
   LESSON_COUNTRY_OPTIONS,
   canonicalizeLessonCountry,
+  lessonCountryCode,
 } from '@/lib/inroadsMvp/lessonCountries'
 
 export const WORKBOOK_EXTENSIONS = ['.xls', '.xlsx'] as const
@@ -174,15 +176,33 @@ export function canonicalizeLessonLanguage(value: string): string {
   return trimmed
 }
 
-/** Locale written in the activity-text Language row. English uses the workbook's en-US tag. */
+/** ISO 639 language code, such as it for Italian. */
+export function lessonLanguageCode(language: string): string {
+  const canonical = canonicalizeLessonLanguage(language)
+  if (!canonical) return ''
+  const code = Object.entries(LANGUAGE_ALIASES).find(
+    ([key, name]) => name === canonical && /^[a-z]{2}$/.test(key),
+  )
+  return code?.[0] ?? ''
+}
+
+/**
+ * Locale for the Language row's Upload text cell: language code plus country code.
+ * Italian in Italy is it-IT. English in the United Kingdom is en-UK.
+ */
+export function lessonUploadLocaleTag(language: string, country: string): string {
+  const lang = lessonLanguageCode(language)
+  const region = lessonCountryCode(country)
+  if (lang && region) return `${lang}-${region}`
+  return lang || lessonLanguageTag(language)
+}
+
+/** Locale written when a country is not known. English uses the workbook's en-US tag. */
 export function lessonLanguageTag(language: string): string {
   const canonical = canonicalizeLessonLanguage(language)
   if (!canonical) return ''
   if (canonical === 'English') return 'en-US'
-  const code = Object.entries(LANGUAGE_ALIASES).find(
-    ([key, name]) => name === canonical && /^[a-z]{2}$/.test(key),
-  )
-  return code?.[0] ?? canonical
+  return lessonLanguageCode(language) || canonical
 }
 
 export const COPY_SECTIONS = ['observe', 'process', 'anticipate'] as const

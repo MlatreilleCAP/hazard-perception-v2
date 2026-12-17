@@ -191,7 +191,7 @@ describe('keyed activity text', () => {
     expect(keys).toContain('global.player.submit')
     const language = rows.find((row) => row[0] === 'language')
     expect(language?.[3]).toBe('en-US')
-    expect(language?.[4]).toBe('en-US')
+    expect(language?.[4]).toBe('en-CA')
     const warnings: string[] = []
     const parsed = parseActivityTextSheet(workbook, 'text', warnings)
     expect(warnings).toEqual([])
@@ -223,5 +223,13 @@ describe('keyed activity text', () => {
     const language = buildActivityTextRows(content).find((row) => row[0] === 'language')
     expect(language?.[3]).toBe('en-US')
     expect(language?.[4]).toBe('en-UK')
+
+    const italy = buildActivityTextRows({
+      ...defaultImportWorkbookContent(),
+      country: 'Italy',
+      language: 'Italian',
+      languageTag: 'it',
+    }).find((row) => row[0] === 'language')
+    expect(italy?.[4]).toBe('it-IT')
   })
 })
