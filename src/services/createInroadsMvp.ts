@@ -96,6 +96,7 @@ export async function duplicateInroadsMvpVersion(
       : titleOverride
         ? mvp.language
         : '',
+    languageTag: creatingLanguage ? '' : mvp.languageTag,
     seeActivityId: savedSee.id,
     processActivityId: savedProcess.id,
     anticipateActivityId: savedAnticipate.id,

@@ -111,6 +111,8 @@ const changesForId = ref<string | null>(null)
 const changesDestination = ref<SendBackStatus>('in_progress')
 const changesNote = ref('')
 const republishingId = ref<string | null>(null)
+const republishingAll = ref(false)
+const republishAllProgress = ref('')
 const unpublishingId = ref<string | null>(null)
 const downloadingId = ref<string | null>(null)
 const draggingId = ref<string | null>(null)
@@ -1108,36 +1110,46 @@ function onDocumentKeyDown(event: KeyboardEvent): void {
   closeBucketForm()
 }
 
+async function republishCard(card: QueueCard): Promise<void> {
+  if (card.kind === 'video') {
+    await services.persistence.publish(card.id)
+  } else {
+    await publishInroadsMvpLesson(card.id)
+  }
+  if (card.status !== 'published') {
+    const assignee = approverAssignee({
+      id: identity.userId.value ?? '',
+      name: identity.name.value,
+      email: identity.email.value ?? '',
+    })
+    await setLessonQueuePlacement(card.id, 'published', assignee)
+    cards.value = cards.value.map((item) =>
+      item.id === card.id
+        ? {
+            ...item,
+            status: 'published',
+            assigneeId: assignee.id,
+            assigneeName: assignee.name,
+          }
+        : item,
+    )
+  }
+}
+
 async function republish(card: QueueCard): Promise<void> {
-  if (!canRepublish.value || republishingId.value || unpublishingId.value || !isOnPublishedTab(card.status)) {
+  if (
+    !canRepublish.value ||
+    republishingAll.value ||
+    republishingId.value ||
+    unpublishingId.value ||
+    !isOnPublishedTab(card.status)
+  ) {
     return
   }
   republishingId.value = card.id
   actionError.value = null
   try {
-    if (card.kind === 'video') {
-      await services.persistence.publish(card.id)
-    } else {
-      await publishInroadsMvpLesson(card.id)
-    }
-    if (card.status !== 'published') {
-      const assignee = approverAssignee({
-        id: identity.userId.value ?? '',
-        name: identity.name.value,
-        email: identity.email.value ?? '',
-      })
-      await setLessonQueuePlacement(card.id, 'published', assignee)
-      cards.value = cards.value.map((item) =>
-        item.id === card.id
-          ? {
-              ...item,
-              status: 'published',
-              assigneeId: assignee.id,
-              assigneeName: assignee.name,
-            }
-          : item,
-      )
-    }
+    await republishCard(card)
     await activities.refreshList()
   } catch (cause) {
     actionError.value = cause instanceof Error ? cause.message : 'Failed to re-publish'
@@ -1146,8 +1158,52 @@ async function republish(card: QueueCard): Promise<void> {
   }
 }
 
+async function republishAll(): Promise<void> {
+  if (
+    !canRepublish.value ||
+    republishingAll.value ||
+    republishingId.value ||
+    unpublishingId.value
+  ) {
+    return
+  }
+  const targets = publishedCards.value.slice()
+  if (targets.length === 0) return
+  republishingAll.value = true
+  actionError.value = null
+  const failures: string[] = []
+  try {
+    for (let index = 0; index < targets.length; index += 1) {
+      const card = targets[index]
+      if (!card) continue
+      republishAllProgress.value = `Re-publishing ${index + 1} of ${targets.length}…`
+      try {
+        await republishCard(card)
+      } catch (cause) {
+        const message = cause instanceof Error ? cause.message : 'Failed to re-publish'
+        failures.push(`${card.title}: ${message}`)
+      }
+    }
+    if (failures.length === 1) {
+      actionError.value = failures[0] ?? 'Failed to re-publish'
+    } else if (failures.length > 1) {
+      actionError.value = `${failures.length} items could not be re-published. ${failures[0]}`
+    }
+    await activities.refreshList()
+  } finally {
+    republishingAll.value = false
+    republishAllProgress.value = ''
+  }
+}
+
 async function unpublish(card: QueueCard): Promise<void> {
-  if (!canRepublish.value || republishingId.value || unpublishingId.value || !isOnPublishedTab(card.status)) {
+  if (
+    !canRepublish.value ||
+    republishingAll.value ||
+    republishingId.value ||
+    unpublishingId.value ||
+    !isOnPublishedTab(card.status)
+  ) {
     return
   }
   unpublishingId.value = card.id
@@ -1750,9 +1806,24 @@ async function clearNote(card: QueueCard): Promise<void> {
         <div class="author-list-card-head">
           <h2>Published</h2>
           <span class="author-count">{{ visiblePublishedCards.length }}</span>
+          <button
+            v-if="canRepublish"
+            type="button"
+            class="author-pill author-pill-white queue-republish-all"
+            :disabled="
+              publishedCards.length === 0 ||
+              republishingAll ||
+              republishingId !== null ||
+              unpublishingId !== null
+            "
+            @click="republishAll"
+          >
+            {{ republishingAll ? republishAllProgress || 'Re-publishing…' : 'Re-publish all' }}
+          </button>
           <AuthorSelectField
             id="queue-published-type"
             class="queue-type-filter"
+            :class="{ 'is-grouped': canRepublish }"
             :model-value="publishedType"
             label="Type"
             :options="PUBLISHED_TYPES.map((option) => ({ value: option.id, label: option.label }))"
@@ -1775,7 +1846,7 @@ async function clearNote(card: QueueCard): Promise<void> {
                 v-if="canRepublish"
                 type="button"
                 class="author-pill author-pill-white"
-                :disabled="republishingId !== null || unpublishingId !== null"
+                :disabled="republishingAll || republishingId !== null || unpublishingId !== null"
                 @click="republish(card)"
               >
                 {{ republishingId === card.id ? 'Re-publishing…' : 'Re-publish' }}
@@ -1784,7 +1855,7 @@ async function clearNote(card: QueueCard): Promise<void> {
                 v-if="canRepublish"
                 type="button"
                 class="author-pill author-pill-white"
-                :disabled="republishingId !== null || unpublishingId !== null"
+                :disabled="republishingAll || republishingId !== null || unpublishingId !== null"
                 @click="unpublish(card)"
               >
                 {{ unpublishingId === card.id ? 'Unpublishing…' : 'Unpublish' }}

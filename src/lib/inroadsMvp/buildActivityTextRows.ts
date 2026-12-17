@@ -254,7 +254,7 @@ export function buildActivityTextRows(
       'Title',
       'Language',
       lessonLanguageTag(english.language),
-      lessonLanguageTag(upload.language),
+      upload.languageTag.trim() || lessonLanguageTag(upload.language),
     ),
   )
   rows.push(activityRow('lesson.name', 'Title', 'Title', english.title, upload.title))

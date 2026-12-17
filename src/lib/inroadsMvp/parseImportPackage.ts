@@ -61,6 +61,8 @@ export type ImportedLessonFields = {
   introFirstVisit: boolean | null
   country: string
   language: string
+  /** Locale written in the Language row, such as en-UK. Empty when that cell is blank. */
+  languageTag: string
   /** Null when the Lesson sheet has no sku row. */
   sku: string | null
   /** Null when the workbook has no template row. */
@@ -330,6 +332,7 @@ function emptyLessonFields(): ImportedLessonFields {
     introFirstVisit: null,
     country: '',
     language: '',
+    languageTag: '',
     sku: null,
     template: null,
     cardTitle: null,
@@ -383,6 +386,7 @@ function parseLessonSheet(
     introFirstVisit: null,
     country: '',
     language: '',
+    languageTag: '',
     sku: null,
     template: null,
     cardTitle: null,
@@ -432,7 +436,10 @@ function parseLessonSheet(
     }
     if (key === 'title') lesson.title = value
     else if (key === 'description') lesson.description = value
-    else if (key === 'language') lesson.language = canonicalizeLessonLanguage(value)
+    else if (key === 'language') {
+      lesson.languageTag = value.trim()
+      lesson.language = canonicalizeLessonLanguage(value)
+    }
     else if (key === 'sku') lesson.sku = value
     else if (key === 'button') lesson.button = value
     else if (key === 'submit') lesson.submit = value

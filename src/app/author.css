@@ -769,11 +769,20 @@ fieldset.author-stack {
   max-width: none;
 }
 
+.queue-republish-all {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
 .queue-type-filter {
   width: 240px;
   max-width: 100%;
   margin-left: auto;
   flex: 0 0 auto;
+}
+
+.queue-type-filter.is-grouped {
+  margin-left: 0;
 }
 
 .author-select-inline {

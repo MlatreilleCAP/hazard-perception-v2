@@ -404,6 +404,7 @@ function workbookContentFromParts(
     introFirstVisit: mvp.introShowOnFirstVisitOnly,
     country,
     language,
+    languageTag: mvp.languageTag.trim(),
     sku: mvp.sku,
     buttonLabel: filledOrDefault(mvp.buttonLabel, DEFAULT_LESSON_BUTTON_LABEL),
     submitLabel: filledOrDefault(mvp.submitLabel, DEFAULT_LESSON_SUBMIT_LABEL),

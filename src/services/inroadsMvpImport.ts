@@ -536,6 +536,7 @@ export function buildEnglishReferenceFromWorkbook(payload: ParsedImportPackage):
     ...createDefaultInroadsMvpDefinition('', '', ''),
     country: lesson.country.trim(),
     language: lesson.language.trim() || 'English',
+    languageTag: lesson.languageTag.trim(),
     lessonTitle: lesson.cardTitle?.trim() || lesson.title.trim(),
     activityTemplate: lesson.template ?? '',
     landingText: lesson.landingText ?? '',
@@ -1205,6 +1206,7 @@ export async function importInroadsMvpPackage(
       payload.lesson.introFirstVisit ?? mvp.introShowOnFirstVisitOnly,
     country: payload.lesson.country.trim() || mvp.country,
     language: payload.lesson.language.trim() || mvp.language,
+    languageTag: payload.lesson.languageTag.trim() || mvp.languageTag,
     sku: payload.lesson.sku != null ? payload.lesson.sku : mvp.sku,
     activityTemplate:
       payload.lesson.template != null ? payload.lesson.template : mvp.activityTemplate,

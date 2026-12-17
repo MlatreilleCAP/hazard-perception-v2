@@ -55,6 +55,7 @@ function emptyLesson(): ImportedLessonFields {
     introFirstVisit: null,
     country: '',
     language: '',
+    languageTag: '',
     sku: null,
     template: null,
     cardTitle: null,
@@ -551,7 +552,10 @@ function applyActivityKey(
     return true
   }
   if (key === 'language') {
-    if (value) lesson.language = canonicalizeLessonLanguage(value)
+    if (value) {
+      lesson.languageTag = value.trim()
+      lesson.language = canonicalizeLessonLanguage(value)
+    }
     return true
   }
   if (key === 'lesson.name') {

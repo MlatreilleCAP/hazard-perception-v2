@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
+import { buildActivityTextRows } from '@/lib/inroadsMvp/buildActivityTextRows'
 import { buildWorkbookBytes, defaultImportWorkbookContent } from '@/lib/inroadsMvp/buildImportTemplate'
 import { parseActivityTextSheet } from '@/lib/inroadsMvp/parseActivityTextSheet'
 
@@ -190,11 +191,37 @@ describe('keyed activity text', () => {
     expect(keys).toContain('global.player.submit')
     const language = rows.find((row) => row[0] === 'language')
     expect(language?.[3]).toBe('en-US')
+    expect(language?.[4]).toBe('en-US')
     const warnings: string[] = []
     const parsed = parseActivityTextSheet(workbook, 'text', warnings)
     expect(warnings).toEqual([])
     expect(parsed?.lesson.language).toBe('English')
+    expect(parsed?.lesson.languageTag).toBe('en-US')
     expect(parsed?.lesson.template).toBe('INR-MVP')
     expect(parsed?.questions.length).toBeGreaterThan(0)
+  })
+
+  it('keeps the uploaded language code in Upload text', () => {
+    const warnings: string[] = []
+    const parsed = parseActivityTextSheet(
+      workbookFromRows([
+        ['Key', 'Screen', 'Element', 'Text', 'Upload text', 'When'],
+        ['language', 'Title', 'Language', 'en-US', 'en-UK', 'Always'],
+      ]),
+      'upload',
+      warnings,
+    )
+    expect(parsed?.lesson.language).toBe('English')
+    expect(parsed?.lesson.languageTag).toBe('en-UK')
+
+    const content = {
+      ...defaultImportWorkbookContent(),
+      country: 'United Kingdom',
+      language: parsed?.lesson.language ?? '',
+      languageTag: parsed?.lesson.languageTag ?? '',
+    }
+    const language = buildActivityTextRows(content).find((row) => row[0] === 'language')
+    expect(language?.[3]).toBe('en-US')
+    expect(language?.[4]).toBe('en-UK')
   })
 })

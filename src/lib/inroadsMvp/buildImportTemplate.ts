@@ -16,6 +16,8 @@ export type ImportWorkbookContent = {
   introFirstVisit: boolean
   country: string
   language: string
+  /** Locale from the uploaded Language row, such as en-UK. Empty until a workbook sets it. */
+  languageTag: string
   sku: string
   buttonLabel: string
   submitLabel: string
@@ -129,6 +131,7 @@ export function defaultImportWorkbookContent(): ImportWorkbookContent {
     introFirstVisit: false,
     country: 'Canada',
     language: 'English',
+    languageTag: '',
     sku: '',
     buttonLabel: 'Continue',
     submitLabel: 'Submit',

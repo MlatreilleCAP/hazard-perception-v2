@@ -119,6 +119,11 @@ export type InroadsMvpDefinition = {
   previewImage: MediaRef | null
   country: string
   language: string
+  /**
+   * Locale from the uploaded workbook's Language Upload text cell, such as en-UK.
+   * The language name above is for the studio. This tag is written back on download.
+   */
+  languageTag: string
   /** Product identifier for this lesson, imported from the Lesson sheet. */
   sku: string
   /** Workbook template id, such as INR-MVP. */
@@ -221,6 +226,7 @@ export function createDefaultInroadsMvpDefinition(
     previewImage: null,
     country: 'Canada',
     language: 'English',
+    languageTag: '',
     sku: '',
     activityTemplate: '',
     landingText: '',
@@ -284,6 +290,7 @@ export function cloneInroadsMvpDefinition(
       : null,
     country: canonicalizeLessonCountry(definition.country),
     language: canonicalizeLessonLanguage(definition.language),
+    languageTag: (definition.languageTag ?? '').trim(),
     sku: definition.sku.trim(),
     activityTemplate: (definition.activityTemplate ?? '').trim(),
     landingText: (definition.landingText ?? '').trim(),
@@ -378,6 +385,7 @@ export function normalizeInroadsMvpDefinition(
     language: canonicalizeLessonLanguage(
       typeof raw.language === 'string' ? raw.language : '',
     ),
+    languageTag: typeof raw.languageTag === 'string' ? raw.languageTag.trim() : '',
     sku: typeof raw.sku === 'string' ? raw.sku.trim() : '',
     activityTemplate: typeof raw.activityTemplate === 'string' ? raw.activityTemplate.trim() : '',
     landingText: typeof raw.landingText === 'string' ? raw.landingText.trim() : '',
